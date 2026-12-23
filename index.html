@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Polska z lotu ptaka</title>
+<meta name="description" content="Przelot nad prawdziwą rzeźbą terenu Polski z lidaru: o wschodzie słońca, nad mgłą albo w śniegu.">
+<meta name="theme-color" content="#0c1218">
+<meta property="og:title" content="Polska z lotu ptaka">
+<meta property="og:description" content="Wybierz miejsce i przeleć nad nim o wschodzie słońca, nad mgłą albo w śniegu.">
+<meta property="og:image" content="https://byterpp.github.io/polska-z-lotu-ptaka/preview.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f1e9d8'/%3E%3Cpath d='M3 24l8-12 5 7 4-5 9 10z' fill='%23a9683f'/%3E%3Cpath d='M11 12l3 4.3-2 .9-2.200-2.700z' fill='%23fff'/%3E%3Ccircle cx='23' cy='9' r='3.400' fill='%23c8372d'/%3E%3C/svg%3E">
+  <script type="module" crossorigin src="./assets/index-BHYeGXTF.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DtntLXMu.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" aria-label="Widok z lotu ptaka. Przeciągnij, żeby się rozejrzeć."></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="veil" aria-hidden="true"></div>
+
+  <header id="where">
+    <h2 id="place"></h2>
+    <p id="facts"></p>
+  </header>
+
+  <section id="atlas" class="paper" aria-label="Wybór miejsca">
+    <div class="intro">
+      <h1>Polska z&nbsp;lotu ptaka</h1>
+      <button id="atlas-close" class="quiet" aria-label="Zamknij mapę">Zamknij</button>
+    </div>
+    <div id="search">
+      <input id="query" type="search" placeholder="Szukaj: Rysy, Sandomierz, Śniardwy" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" aria-label="Szukaj miejsca">
+      <ul id="found" role="listbox" hidden></ul>
+    </div>
+    <div id="map"><img src="./polska.webp" alt="" width="1400" height="1326" draggable="false"><div id="pins"></div></div>
+    <p class="hint">Wskaż dowolny punkt na mapie albo wybierz gotowy lot.</p>
+    <ul id="ready"></ul>
+  </section>
+
+  <section id="deck" class="paper" aria-label="Sterowanie lotem">
+    <button id="open-atlas" class="strong">Zmień miejsce</button>
+    <div id="modes" class="choice" role="radiogroup" aria-label="Pogoda"></div>
+    <label id="time"><output id="clock"></output><input id="minutes" type="range" min="-30" max="300" step="1" aria-label="Minuty od wschodu słońca"></label>
+    <div class="tools">
+      <button id="play" aria-pressed="false"></button>
+      <button id="steer" aria-pressed="false">Steruj sam</button>
+      <button id="names" aria-pressed="true">Nazwy</button>
+      <button id="more" aria-expanded="false" aria-controls="menu">Więcej</button>
+    </div>
+    <div id="menu" class="paper" hidden>
+      <label>Prędkość <select id="speed"><option value="0.5">Wolno</option><option value="1" selected>Zwykle</option><option value="2">Szybko</option><option value="4">Bardzo szybko</option></select></label>
+      <label>Jakość <select id="quality"><option value="auto">Dobierz sama</option><option value="low">Niska</option><option value="medium">Średnia</option><option value="high">Wysoka</option></select></label>
+      <button id="photo">Zapisz zdjęcie</button>
+      <button id="link">Kopiuj link</button>
+      <button id="hide">Ukryj panele (H)</button>
+      <h3>Skąd są dane</h3>
+      <dl id="credits"></dl>
+    </div>
+  </section>
+
+  <p id="help" role="status"></p>
+  <p id="source">Dane: GUGiK, Mapterhorn, Copernicus, © OpenStreetMap</p>
+</main>
+</body>
+</html>
