@@ -46,7 +46,7 @@ Space pauses, dragging looks around, the wheel changes the height, `H` hides eve
 ```
 npm install
 npm run dev            # development server
-npm test               # 57 tests of the logic
+npm test               # 63 tests of the logic
 npm run test:browser   # the real page in Chrome with an invented landscape, needs Chrome
 npm run build
 ```

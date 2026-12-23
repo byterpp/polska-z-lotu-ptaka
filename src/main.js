@@ -6,7 +6,8 @@ import { MODES, hashOf, parseHash } from './core/places.js';
 import { Pilot } from './core/pilot.js';
 import { WorkerPool } from './tiles/pool.js';
 import { CREDITS } from './tiles/sources.js';
-import { View, QUALITY } from './render/view.js';
+import { QUALITY, Tuner } from './core/quality.js';
+import { View } from './render/view.js';
 import { Atlas } from './ui/atlas.js';
 import { Labels } from './ui/labels.js';
 
@@ -266,30 +267,22 @@ addEventListener('hashchange', () => {
 
 /* ---------- quality ---------- */
 
-const quality = { choice: saved('jakosc', 'auto'), level: 'medium', slow: 0, fast: 0 };
-function setQuality(level) {
-  if (level === quality.level) return;
-  quality.level = level;
-  view.setQuality(QUALITY[level]);
-}
-$('quality').value = quality.choice in QUALITY ? quality.choice : 'auto';
+const touch = matchMedia('(pointer: coarse)').matches;
+const tuner = new Tuner(touch);
+let choice = saved('jakosc', 'auto');
+if (!(choice in QUALITY)) choice = 'auto';
+const applyQuality = () => view.setQuality(QUALITY[choice === 'auto' ? tuner.level : choice], touch, choice === 'auto' ? tuner.scale : 1);
+$('quality').value = choice;
 $('quality').addEventListener('change', (e) => {
-  quality.choice = e.target.value;
-  save('jakosc', quality.choice);
-  Object.assign(quality, { slow: 0, fast: 0, settled: false });
-  if (quality.choice !== 'auto') setQuality(quality.choice);
+  choice = e.target.value;
+  save('jakosc', choice);
+  tuner.reset();
+  applyQuality();
 });
-if (quality.choice in QUALITY) setQuality(quality.choice);
+applyQuality();
 
-/** In automatic mode: down after two slow seconds, up once if there is plenty of room. */
 function tuneQuality(dt) {
-  if (quality.choice !== 'auto' || document.hidden || dt > 0.25) return;
-  const loaded = view.terrain.progress > 0.9;
-  if (dt > 1 / 32) { quality.slow += dt; quality.fast = 0; } else { quality.slow = Math.max(0, quality.slow - dt * 0.5); quality.fast += loaded && dt < 1 / 50 ? dt : 0; }
-  const order = ['low', 'medium', 'high'];
-  const at = order.indexOf(quality.level);
-  if (quality.slow > 2 && at > 0) { quality.settled = true; quality.slow = 0; setQuality(order[at - 1]); }
-  else if (quality.fast > 3 && at < 2 && !quality.settled) { quality.fast = 0; quality.settled = at === 1; setQuality(order[at + 1]); }
+  if (choice === 'auto' && !document.hidden && tuner.frame(dt, view.terrain.progress > 0.9)) applyQuality();
 }
 
 /* ---------- frame ---------- */

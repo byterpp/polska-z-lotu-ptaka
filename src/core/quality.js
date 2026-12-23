@@ -1,0 +1,61 @@
+// Levels of quality and choosing between them. `ratio` limits pixels per CSS pixel on computers;
+// touch screens are small and very dense, so there the limit is the number of pixels, `megapixels`.
+
+export const QUALITY = {
+  low: { name: 'Niska', ratio: 0.7, megapixels: 0.75, grid: 64, tilePixels: 620, maxZoom: 16, downloads: 10, memory: 200, trees: 0.35, fogScale: 3, fogSteps: 28, samples: 0, shadows: 1024 },
+  medium: { name: 'Średnia', ratio: 1, megapixels: 1.3, grid: 64, tilePixels: 540, maxZoom: 17, downloads: 12, memory: 300, trees: 0.7, fogScale: 2, fogSteps: 36, samples: 4, shadows: 2048 },
+  high: { name: 'Wysoka', ratio: 1.5, megapixels: 2.2, grid: 128, tilePixels: 480, maxZoom: 17, downloads: 14, memory: 420, trees: 1, fogScale: 2, fogSteps: 52, samples: 4, shadows: 2048 },
+};
+
+/** The same level for a phone or tablet: a sharper picture, paid for with less mist detail, fewer trees and tiles. */
+export function forTouch(quality, scale = 1) {
+  return { ...quality, touch: true, megapixels: quality.megapixels * scale, tilePixels: quality.tilePixels * 1.35, trees: quality.trees * 0.75, fogScale: 3 };
+}
+
+/** Pixels to draw per CSS pixel. */
+export function renderRatio(quality, width, height, density) {
+  if (quality.touch) return Math.min(density, Math.sqrt((quality.megapixels * 1e6) / (width * height)));
+  return Math.min(density * Math.min(1, quality.ratio), quality.ratio);
+}
+
+const ORDER = ['low', 'medium', 'high'];
+
+/**
+ * Picks the level by itself: down after two slow seconds, up when there is plenty of room, and not up
+ * again once it had to go down. Hitches while the land is loading say nothing about the device,
+ * so then only really slow frames count. On touch screens the lowest level can shrink the picture too.
+ */
+export class Tuner {
+  constructor(touch) {
+    this.touch = touch;
+    this.level = 'medium';
+    this.reset();
+  }
+
+  reset() {
+    Object.assign(this, { slow: 0, fast: 0, settled: false, scale: 1 });
+  }
+
+  /** Feeds the time of one frame in seconds; returns true when level or scale changed. */
+  frame(dt, loaded) {
+    if (dt > 0.25) return false;
+    // Phones saving power run at a steady 30 frames a second, which is not a sign of trouble.
+    const limit = loaded ? (this.touch ? 1 / 26 : 1 / 32) : 1 / 15;
+    if (dt > limit) { this.slow += dt; this.fast = 0; } else { this.slow = Math.max(0, this.slow - dt * 0.5); this.fast += loaded && dt < 1 / 50 ? dt : 0; }
+    const at = ORDER.indexOf(this.level);
+    if (this.slow > 2) {
+      Object.assign(this, { slow: 0, settled: true });
+      if (at > 0) this.level = ORDER[at - 1];
+      else if (this.touch && this.scale > 0.5) this.scale *= 0.7;
+      else return false;
+      return true;
+    }
+    if (this.fast > 3 && at < 2 && !this.settled) {
+      this.fast = 0;
+      this.settled = at === 1;
+      this.level = ORDER[at + 1];
+      return true;
+    }
+    return false;
+  }
+}

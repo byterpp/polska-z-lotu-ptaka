@@ -8,12 +8,7 @@ import { Terrain } from './terrain.js';
 import { ObjectShadows } from './objects.js';
 import { Snowfall } from './snowfall.js';
 import { target } from './pass.js';
-
-export const QUALITY = {
-  low: { name: 'Niska', ratio: 0.7, grid: 64, tilePixels: 620, maxZoom: 16, downloads: 10, memory: 200, trees: 0.35, fogScale: 3, fogSteps: 28, samples: 0, shadows: 1024 },
-  medium: { name: 'Średnia', ratio: 1, grid: 64, tilePixels: 540, maxZoom: 17, downloads: 12, memory: 300, trees: 0.7, fogScale: 2, fogSteps: 36, samples: 4, shadows: 2048 },
-  high: { name: 'Wysoka', ratio: 1.5, grid: 128, tilePixels: 480, maxZoom: 17, downloads: 14, memory: 420, trees: 1, fogScale: 2, fogSteps: 52, samples: 4, shadows: 2048 },
-};
+import { forTouch, renderRatio } from '../core/quality.js';
 
 /** Air, ground and light of each mode. `mist` is density (1/m), least depth (m) and depth per metre of relief. */
 export const LOOKS = {
@@ -54,16 +49,16 @@ export class View {
     this.resize();
   }
 
-  setQuality(quality) {
-    this.quality = quality;
+  /** `touch`: a phone or tablet; `scale` shrinks the picture further on slow ones. */
+  setQuality(quality, touch = false, scale = 1) {
+    this.quality = touch ? forTouch(quality, scale) : quality;
     this.resize();
   }
 
   resize() {
     const width = Math.max(2, this.canvas.clientWidth || innerWidth);
     const height = Math.max(2, this.canvas.clientHeight || innerHeight);
-    const density = devicePixelRatio || 1;
-    this.renderer.setPixelRatio(Math.min(density * Math.min(1, this.quality.ratio), this.quality.ratio));
+    this.renderer.setPixelRatio(renderRatio(this.quality, width, height, devicePixelRatio || 1));
     this.renderer.setSize(width, height, false);
     const w = this.canvas.width;
     const h = this.canvas.height;

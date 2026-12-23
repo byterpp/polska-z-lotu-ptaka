@@ -46,7 +46,7 @@ Spacja zatrzymuje lot, przeciąganie pozwala się rozejrzeć, kółko zmienia wy
 ```
 npm install
 npm run dev            # serwer deweloperski
-npm test               # 57 testów logiki
+npm test               # 63 testy logiki
 npm run test:browser   # prawdziwa strona w Chrome ze zmyślonym terenem, wymaga Chrome
 npm run build
 ```
