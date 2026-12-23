@@ -12,7 +12,8 @@ There is no game engine and no map library, only three.js as a thin layer over W
 
 ## What you can do
 
-- **Choose a place:** ten ready flights, a search over 4,700 towns, peaks, lakes and castles, or any point on the map.
+- **Choose a place:** ready flights, the centres of @@ cities with photographed walls, any address ("Opole, Rynek 1"), a search over 4,700 towns, peaks, lakes and castles, or a point on the map.
+- **Recognise it:** from close by you see the names of streets, churches and offices.
 - **Change the morning:** a June sunrise, an October mist lying in the valleys, or January snow. The slider moves the time from half an hour before sunrise to five hours after it.
 - **Take the controls:** steer with the mouse, arrow keys or a finger, then return to the route.
 - **Share the view:** the place and the weather are in the address. You can also save a photo.
@@ -32,32 +33,35 @@ Space pauses, dragging looks around, the wheel changes the height, `H` hides eve
 | Mountain shadows | A shadow stored as a height, computed by doubling: 12 passes instead of thousands of steps per ray. The same map puts shafts of light into the mist |
 | Mist | Ray marched at half resolution and accumulated over frames. It lies on a smoothed surface of valley floors, so it fills valleys and leaves peaks above it |
 | Trees | Planted where the map has a forest and where the photo shows a crown, coloured from the photo |
-| Buildings | Map outlines with generated roofs. Kraków and Kazimierz Dolny use national 3D models with real roofs, Gdańsk and Malbork surveyed heights |
+| Buildings | Map outlines, with heights, roof shapes and towers from the national survey of 13.4 million buildings, packed into 105 MB. Kraków, Kazimierz Dolny, Opole and Namysłów have full models with real roofs |
+| Walls | From photos in the centres of @@ cities: the national 3D mesh slimmed to a fifth of its triangles, with sharp textures only near the camera. Elsewhere a shader draws walls that suit the kind of building: a block of flats, a tenement, a house, a hall, a church |
 | Loading | Workers decode heights, compute normals and build meshes, so the flight does not stutter |
 
-**Measured** on an RTX 4070 SUPER at 1920 × 1080: 5.5 ms a frame at high quality with 7.9 million triangles, 1.8 ms at low quality. Quality adjusts itself. A first visit downloads about 40 MB for one view, more as you fly on.
+**Measured** on an RTX 4070 SUPER at 1920 × 1080: at high quality 5.1 ms a frame over Opole (3.7 million triangles) and 5.6 ms over the market square of Kraków with photographed walls, 2.1 ms at low quality. Flat ground gets a sparser grid, mountains the full one. Quality adjusts itself. A first view downloads 40 to 60 MB, up to 120 MB in a photographed centre, more as you fly on.
 
 ![Malbork castle over the Nogat](docs/malbork.jpg)
 
-**Simplifications:** trees are planted by rule, not surveyed one by one. Outside the four cities many building heights are guesses, because the map does not know them. Beyond the border aerial photos are missing (except along Czechia), so the ground there is less sharp. The tower of Malbork castle was placed by hand.
+**Simplifications:** trees are planted by rule, not surveyed one by one. Photos of walls do not exist for the whole country: the state has not published them for the centres of Warsaw, Poznań, Opole, Namysłów and Boguszów-Gorce, among others. There the dimensions and roofs are real and the look of the walls is chosen by the kind of building. Buildings newer than the survey have guessed heights. Beyond the border aerial photos are missing (except along Czechia), so the ground there is less sharp. The tower of Malbork castle and the spires of Opole cathedral were placed by hand.
 
 ## Run it
 
 ```
 npm install
 npm run dev            # development server
-npm test               # 63 tests of the logic
+npm test               # 76 tests of the logic
 npm run test:browser   # the real page in Chrome with an invented landscape, needs Chrome
 npm run build
 ```
 
-The browser test compares shadows from the graphics card with a slow calculation on the processor. Scripts in `narzedzia/` rebuild the map of Poland, the list of places and the city models.
+The browser test compares shadows from the graphics card with a slow calculation on the processor. Scripts in `narzedzia/` rebuild the map of Poland, the list of places, the building survey and the city models.
+
+The building survey and the photographed walls (about %% MB together) are not on the `main` branch. To have them locally, copy the folders `wysokosci/` and `sciany/` from the `gh-pages` branch to `public/`. The page works without them too, with simpler buildings.
 
 ## Data
 
 - Terrain: [Mapterhorn](https://mapterhorn.com/attribution), from GUGiK (Poland), ÚGKK SR (Slovakia), ČÚZK (Czechia) and Copernicus
 - Aerial photos: [GUGiK](https://www.geoportal.gov.pl), ČÚZK. Satellite: Copernicus Sentinel-2 through Mapterhorn
-- 3D buildings: GUGiK. Water, forests, outlines, towers and names: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, through OpenFreeMap and OpenMapTiles
+- 3D buildings, meshes with photographed walls and addresses: GUGiK. Water, forests, outlines, towers and names: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, through OpenFreeMap and OpenMapTiles
 - Place list: [GeoNames](https://www.geonames.org), CC BY 4.0. Outline and rivers on the map: Natural Earth
 
-MIT licence. Libraries: [three.js](https://threejs.org), earcut, pbf, vector-tile. Typeface: [Archivo](https://fonts.google.com/specimen/Archivo) (OFL).
+MIT licence. Libraries: [three.js](https://threejs.org), earcut, meshoptimizer, pbf, vector-tile. Typeface: [Archivo](https://fonts.google.com/specimen/Archivo) (OFL).

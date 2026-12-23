@@ -31,7 +31,7 @@ export const CREDITS = [
   ['Rzeźba terenu', 'Mapterhorn: GUGiK (Polska), ÚGKK SR (Słowacja), ČÚZK (Czechy), Copernicus', 'https://mapterhorn.com/attribution'],
   ['Zdjęcia lotnicze', 'GUGiK, geoportal.gov.pl; ČÚZK', 'https://www.geoportal.gov.pl'],
   ['Zdjęcia satelitarne', 'Mapterhorn, Copernicus Sentinel-2', 'https://mapterhorn.com/attribution'],
-  ['Modele 3D czterech miast', 'GUGiK (wieże: © autorzy OpenStreetMap)', 'https://www.geoportal.gov.pl/pl/dane/inne-dane/modele-3d-budynkow/'],
+  ['Wysokości, dachy i wieże budynków, adresy', 'GUGiK (część wież: © autorzy OpenStreetMap)', 'https://www.geoportal.gov.pl/pl/dane/inne-dane/modele-3d-budynkow/'],
   ['Woda, lasy, budynki, nazwy', '© autorzy OpenStreetMap, OpenMapTiles, OpenFreeMap', 'https://www.openstreetmap.org/copyright'],
   ['Spis miejsc', 'GeoNames, CC BY 4.0', 'https://www.geonames.org'],
 ];

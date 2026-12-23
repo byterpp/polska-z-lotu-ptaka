@@ -1,6 +1,7 @@
 // Cities with surveyed 3D models: a compact file of buildings and turning it into meshes.
 import earcut from 'earcut';
-import { WALL, BRICK, ROOF, addBuilding, cleanRing, area2 } from './buildings.js';
+import { addBuilding, addTower, cleanRing, area2 } from './buildings.js';
+import { ROOF, chooseStyle } from './style.js';
 
 // Everything is 16-bit integers; coordinates are decimetres from the middle of the city, heights above sea level.
 //   file:     number of buildings (two values: low 15 bits, rest), buildings
@@ -73,9 +74,21 @@ export function polygonNormal(ring) {
 
 /** Adds one surveyed building, moved by (dx, dz) into the tile. */
 function addSurveyed(mesh, building, dx, dz, size, seed, brick) {
-  const wall = brick ? BRICK : WALL;
   let base = Infinity;
-  for (const s of building.surfaces) if (!s.roof) for (const p of s.rings[0]) base = Math.min(base, p[1]);
+  let top = -Infinity;
+  let area = 0;
+  let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+  let sloped = 0;
+  for (const s of building.surfaces) {
+    if (!s.roof) { for (const p of s.rings[0]) base = Math.min(base, p[1]); continue; }
+    const n = polygonNormal(s.rings[0]);
+    area += Math.abs(n[1]) / 2;
+    if (Math.hypot(n[0], n[2]) > Math.abs(n[1]) * 0.2) sloped += Math.abs(n[1]) / 2;
+    for (const p of s.rings[0]) { top = Math.max(top, p[1]); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
+  }
+  const half = [Math.max(x1 - x0, z1 - z0) / 2, Math.min(x1 - x0, z1 - z0) / 2];
+  const { style: wall, color } = chooseStyle({ height: (top - base) * 0.85, area, half, pitched: sloped > area * 0.4, tower: top - base > 32 && area < 3000 && half[0] < half[1] * 4 && sloped > area * 0.3, brick, seed });
+  mesh.paint = color;
   for (const s of building.surfaces) {
     const outer = s.rings[0];
     let n = polygonNormal(outer);
@@ -103,19 +116,6 @@ function addSurveyed(mesh, building, dx, dz, size, seed, brick) {
   }
 }
 
-/** Walls up to the eaves and a spire above them. */
-function addTower(mesh, ring, ground, b, size, seed, brick) {
-  addBuilding(mesh, [ring], ground + b.bottom, b.eaves - b.bottom, size, seed, false, brick);
-  if (b.top - b.eaves < 0.5) return;
-  const tip = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ground + b.top, ring.reduce((s, p) => s + p[1], 0) / ring.length];
-  const data = (p) => [p[0] / size, p[2] / size, ROOF, seed];
-  ring.forEach((p, i) => {
-    const q = ring[(i + 1) % ring.length];
-    const [a, c] = [[p[0], ground + b.eaves, p[1]], [q[0], ground + b.eaves, q[1]]];
-    mesh.facing([(a[0] + c[0]) / 2 - tip[0], 0.1, (a[2] + c[2]) / 2 - tip[2]], a, c, tip, data(a), data(c), data(tip));
-  });
-}
-
 /**
  * Buildings of a city that start inside a tile. `offset` is the middle of the city in the tile, in metres.
  * `brick` lists circles [x, z, radius] around the middle where walls are of brick.
@@ -130,7 +130,7 @@ export function cityMesh(mesh, buildings, { offset, scale, size, colorAt, random
     if (b.surfaces) { addSurveyed(mesh, b, offset.x, offset.z, size, seed, isBrick); continue; }
     if (b.tower) {
       const ring = cleanRing(b.tower[0].map((p) => [p[0] * scale + offset.x, p[1] * scale + offset.z]), 0.05);
-      if (ring.length >= 3) addTower(mesh, ring, ground(x, z), b, size, seed, isBrick);
+      if (ring.length >= 3) addTower(mesh, ring, ground(x, z) + b.bottom, b.eaves - b.bottom, b.top - b.eaves, size, { seed, ...chooseStyle({ height: b.top, area: 100, half: [5, 5], pitched: true, tower: true, brick: isBrick, seed }) });
       continue;
     }
     const rings = b.outline.map((ring) => cleanRing(ring.map((p) => [p[0] * scale + offset.x, p[1] * scale + offset.z]))).filter((ring) => ring.length >= 3 && Math.abs(area2(ring)) > 16);
@@ -141,6 +141,6 @@ export function cityMesh(mesh, buildings, { offset, scale, size, colorAt, random
     const [r, , blue] = colorAt(...middle);
     const pitched = footprint < 220 || (r > blue * 1.18 && footprint < 9000);
     // The survey gives the middle of the roof, so the eaves lie lower and the ridge higher.
-    addBuilding(mesh, rings, b.base, pitched ? Math.max(2.2, height - Math.min(2.2, height * 0.2)) : height, size, seed, pitched, isBrick);
+    addBuilding(mesh, rings, b.base, pitched ? Math.max(2.2, height - Math.min(2.2, height * 0.2)) : height, size, { seed, ...chooseStyle({ height, area: footprint, half: [Math.sqrt(footprint) / 2, Math.sqrt(footprint) / 2], pitched, brick: isBrick, seed }) }, pitched ? {} : null);
   }
 }

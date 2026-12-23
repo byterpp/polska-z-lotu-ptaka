@@ -1,4 +1,7 @@
+import FACADES from '../data/facades.json' with { type: 'json' };
+
 // Ready flights. `radius` is the size of the loop, `clearance` the height above the highest ground nearby,
+// `after` (minutes from sunrise) replaces the time of the mode where low light would hide the town,
 // `side` turns the first view away from the sun (degrees), so that the light comes from the side.
 export const PLACES = [
   { id: 'tatry', name: 'Giewont', region: 'Tatry', lon: 19.934, lat: 49.251, radius: 3000, clearance: 230, side: 40 },
@@ -10,8 +13,14 @@ export const PLACES = [
   { id: 'krakow', name: 'Wawel', region: 'Kraków', lon: 19.9355, lat: 50.0545, radius: 1000, clearance: 170, side: 40 },
   { id: 'kazimierz', name: 'Kazimierz Dolny', region: 'Lubelskie', lon: 21.947, lat: 51.323, radius: 1500, clearance: 150, side: -40 },
   { id: 'malbork', name: 'Zamek w Malborku', region: 'Żuławy', lon: 19.0275, lat: 54.0398, radius: 750, clearance: 120, side: 45 },
+  { id: 'opole', name: 'Opole', region: 'Opolskie', lon: 17.9222, lat: 50.6685, radius: 900, clearance: 130, side: 125, after: 135 },
+  { id: 'namyslow', name: 'Namysłów', region: 'Opolskie', lon: 17.7166, lat: 51.0757, radius: 700, clearance: 110, side: 125, after: 135 },
+  { id: 'boguszow', name: 'Boguszów-Gorce', region: 'Sudety Wałbrzyskie', lon: 16.2049, lat: 50.7553, radius: 800, clearance: 120, side: 125, after: 135 },
   { id: 'gdansk', name: 'Gdańsk', region: 'Pomorze', lon: 18.6535, lat: 54.3495, radius: 1100, clearance: 170, side: 40 },
 ];
+
+/** Centres with photographed walls, shown from close by. The list is made by narzedzia/sciany.js. */
+export const CENTRES = FACADES.map(({ id, name, lon, lat }) => ({ id: `centrum-${id}`, name, region: 'ściany ze zdjęć', lon, lat, radius: 420, clearance: 75, side: 125, after: 135 }));
 
 // Each mode has its own day of the year: the sun really stood there. `after` is minutes from sunrise,
 // `turn` moves the first view further from the sun, so that snow slopes are lit and not in shade.
@@ -23,7 +32,7 @@ export const MODES = [
 
 export function customPlace(lon, lat, name, region) {
   const id = `${lat.toFixed(4)},${lon.toFixed(4)}`;
-  return { id, name: name || `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`, region: region || '', lon, lat, radius: 2000, clearance: 200, side: 35, custom: true };
+  return { id, name: name || `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`, region: region || '', lon, lat, radius: 1100, clearance: 130, side: 125, after: 135, custom: true };
 }
 
 /** `#tatry/mgla` or `#49.2510,19.9340/snieg`. Unknown parts fall back to the first place and mode. */
@@ -32,7 +41,7 @@ export function parseHash(hash) {
   try { text = decodeURIComponent(text); } catch { /* a broken link opens the default flight */ }
   const [where = '', how = ''] = text.split('/');
   const mode = MODES.find((m) => m.id === how) ?? MODES[0];
-  const known = PLACES.find((p) => p.id === where);
+  const known = [...PLACES, ...CENTRES].find((p) => p.id === where);
   if (known) return { place: known, mode };
   const match = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(where);
   if (match) {

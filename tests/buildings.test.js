@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { BRICK, Mesh, ROOF, addBuilding, area2, cleanRing, insetRing } from '../src/tiles/buildings.js';
+import { Mesh, addBuilding, area2, cleanRing, insetRing } from '../src/tiles/buildings.js';
+import { ROOF, STYLE } from '../src/tiles/style.js';
 import { cityMesh, packCity, polygonNormal, unpackCity } from '../src/tiles/city.js';
 import { looksLikeCrown, plantTrees } from '../src/tiles/trees.js';
 import { seeded } from '../src/core/random.js';
@@ -44,7 +45,7 @@ test('walls move inwards by an even distance, for both directions of drawing', (
 test('a flat house is a closed box facing outwards', () => {
   for (const ring of [square(10), square(10).reverse()]) {
     const mesh = new Mesh();
-    addBuilding(mesh, [ring], 100, 8, 400, 0.5, false);
+    addBuilding(mesh, [ring], 100, 8, 400, { seed: 0.5 });
     assert.ok(Math.abs(volume(closed([ring], 100, mesh)) - 10 * 10 * 10) < 1e-6);
   }
 });
@@ -52,7 +53,7 @@ test('a flat house is a closed box facing outwards', () => {
 test('a small house gets a gable roof', () => {
   const ring = [[0, 0], [12, 0], [12, 8], [0, 8]];
   const mesh = new Mesh();
-  addBuilding(mesh, [ring], 0, 5, 400, 0.5, true);
+  addBuilding(mesh, [ring], 0, 5, 400, { seed: 0.5 }, {});
   const ridge = 8 * 0.42;
   assert.ok(Math.abs(Math.max(...mesh.position.filter((_, i) => i % 3 === 1)) - (5 + ridge)) < 1e-9);
   assert.ok(Math.abs(volume(closed([ring], 0, mesh)) - (12 * 8 * 7 + (12 * 8 * ridge) / 2)) < 1e-6);
@@ -61,7 +62,7 @@ test('a small house gets a gable roof', () => {
 test('a courtyard stays open to the sky', () => {
   const rings = [square(40), square(16, 12, 12).reverse()];
   const mesh = new Mesh();
-  addBuilding(mesh, rings, 0, 10, 400, 0.5, false);
+  addBuilding(mesh, rings, 0, 10, 400, { seed: 0.5 });
   let roof = 0;
   for (let i = 0; i < mesh.position.length; i += 9) {
     if (mesh.data[(i / 3) * 4 + 2] !== ROOF) continue;
@@ -100,7 +101,7 @@ test('city files: Wawel and Malbork castle are really there', () => {
     const mesh = new Mesh();
     cityMesh(mesh, buildings, { offset: { x: 200, z: 200 }, scale: 1, size: 400, colorAt: () => [150, 90, 70], random: seeded(1), ground: () => 0, brick: city.brick });
     assert.ok(mesh.position.length > 3000 && mesh.position.every(Number.isFinite), city.id);
-    if (city.id === 'malbork') assert.ok(mesh.data.filter((v, i) => i % 4 === 2 && v === BRICK).length > 500, 'the castle is of brick');
+    if (city.id === 'malbork') assert.ok(mesh.data.filter((v, i) => i % 4 === 2 && v === STYLE.brick).length > 500, 'the castle is of brick');
   }
   assert.ok(tallest.krakow > 60 && tallest.gdansk > 80 && tallest.malbork > 60, JSON.stringify(tallest));
 });

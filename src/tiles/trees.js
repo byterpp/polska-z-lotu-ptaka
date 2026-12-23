@@ -10,7 +10,7 @@ export function looksLikeCrown(r, g, b) {
  * each as two arrays with four numbers a tree: position (x, y, z in metres of the tile) with height,
  * and colour with a random byte.
  */
-export function plantTrees({ size, spacing, forestAt, waterAt, photoAt, colorAt, ground, random }) {
+export function plantTrees({ size, spacing, forestAt, waterAt, photoAt, colorAt, ground, random, takenAt = () => false }) {
   const kinds = { conifer: { place: [], look: [] }, broadleaf: { place: [], look: [] } };
   let count = 0;
   const n = Math.floor(size / spacing);
@@ -23,7 +23,7 @@ export function plantTrees({ size, spacing, forestAt, waterAt, photoAt, colorAt,
       const photo = photoAt(x, z);
       const crown = looksLikeCrown(...photo);
       const forest = forestAt(x, z) > 0.5;
-      if (waterAt(x, z) > 0.2 || !(forest ? crown || roll < 0.55 : crown && roll < 0.6)) continue;
+      if (waterAt(x, z) > 0.2 || takenAt(x, z) || !(forest ? crown || roll < 0.55 : crown && roll < 0.38)) continue;
       const y = ground(x, z);
       const [r, g, b] = colorAt(x, z);
       // Up in the mountains spruce rules; lower down broadleaf trees do, except where crowns look dark and bluish.
@@ -31,7 +31,7 @@ export function plantTrees({ size, spacing, forestAt, waterAt, photoAt, colorAt,
       const share = Math.min(1, 0.06 + (bluish ? 0.3 : 0) + Math.max(0, y - 350) / 750);
       const conifer = (roll * 997) % 1 < share;
       const treeline = Math.min(1, Math.max(0.3, (1620 - y) / 350));
-      const height = (forest ? 12 + tall * 13 : 6 + tall * 8) * treeline;
+      const height = (forest ? 11 + tall * 11 : 4.5 + tall * 6) * treeline;
       const kind = conifer ? kinds.conifer : kinds.broadleaf;
       kind.place.push(x, y, z, height);
       kind.look.push(r, g, b, Math.floor(roll * 997) % 256);

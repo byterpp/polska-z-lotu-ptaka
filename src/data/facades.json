@@ -1,0 +1,20 @@
+[
+ {
+  "id": "krakow",
+  "name": "Kraków",
+  "lon": 19.9373,
+  "lat": 50.0617
+ },
+ {
+  "id": "wroclaw",
+  "name": "Wrocław",
+  "lon": 17.032,
+  "lat": 51.1098
+ },
+ {
+  "id": "malbork",
+  "name": "Malbork",
+  "lon": 19.028,
+  "lat": 54.04
+ }
+]

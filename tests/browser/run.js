@@ -4,7 +4,10 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
+import { MeshoptEncoder } from 'meshoptimizer';
 import { createServer } from 'vite';
+import { CENTRES } from '../../src/core/places.js';
+import { packMesh } from '../../src/tiles/facades.js';
 
 const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
 await server.listen();
@@ -32,7 +35,7 @@ const [satellite, photo] = await Promise.all([flat(512, 70, 92, 60, 'png'), flat
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=default'] });
 const cors = { 'access-control-allow-origin': '*' };
 let photos = 0;
-async function open(path, viewport = { width: 1100, height: 700 }) {
+async function open(path, viewport = { width: 1100, height: 700 }, prepare = null) {
   const page = await browser.newPage({ viewport });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -48,6 +51,7 @@ async function open(path, viewport = { width: 1100, height: 700 }) {
       else await route.fulfill({ status: 404, headers: cors });
     } catch { /* the page went on without this tile */ }
   });
+  await prepare?.(page);
   await page.goto(home + path);
   await page.waitForFunction(() => window.app?.flying, null, { timeout: 25000 });
   return { page, errors };
@@ -116,6 +120,32 @@ const tests = {
     const map = await page.locator('#map').boundingBox();
     await page.mouse.click(map.x + map.width * 0.5, map.y + map.height * 0.42);
     await page.waitForFunction(() => /^#5\d\.\d+,1\d\.\d+\//.test(location.hash), null, { timeout: 5000 });
+    assert.deepEqual(errors, []);
+  },
+
+  async 'photographed walls take the place of guessed houses'() {
+    // A block of 200 by 40 by 200 metres with a plain picture, served instead of the files made by narzedzia/sciany.js.
+    const [x0, z0, y0] = [-100, -100, 600];
+    const corner = (i) => [x0 + (i & 1) * 200, y0 + ((i >> 1) & 1) * 400, z0 + ((i >> 2) & 1) * 200];
+    const position = new Float32Array(Array.from({ length: 8 }, (_, i) => corner(i)).flat());
+    const index = new Uint32Array([0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5]);
+    await MeshoptEncoder.ready;
+    const { buffer, box } = packMesh([{ position, uv: new Float32Array(16).fill(0.5), index }], MeshoptEncoder);
+    const wall = await flat(64, 200, 60, 40, 'webp');
+    const serve = (page) => page.context().route(/\/sciany\//, (route) => {
+      const url = route.request().url();
+      if (url.endsWith('spis.json')) return route.fulfill({ json: { lon: CENTRES[0].lon, lat: CENTRES[0].lat, sheets: [{ box, parts: 1 }] } });
+      return route.fulfill(url.endsWith('.bin') ? { body: Buffer.from(buffer), contentType: 'application/octet-stream' } : { body: wall, contentType: 'image/webp' });
+    });
+    const { page, errors } = await open(`#${CENTRES[0].id}/wschod`, undefined, serve);
+    await page.waitForFunction(() => window.app.view.facades.sheets[0]?.state === 'ready', null, { timeout: 15000 });
+    const seen = await page.evaluate(() => {
+      const f = window.app.view.facades;
+      return { marked: f.data.some((v) => v === 255), inScene: f.sheets[0].meshes.length };
+    });
+    assert.deepEqual(seen, { marked: true, inScene: 1 });
+    await page.evaluate(() => window.app.fly({ id: 'tatry', name: 'Tatry', lon: 19.93, lat: 49.25, radius: 2000, clearance: 300 }));
+    await page.waitForFunction(() => window.app.view.facades.sheets.length === 0, null, { timeout: 15000 });
     assert.deepEqual(errors, []);
   },
 

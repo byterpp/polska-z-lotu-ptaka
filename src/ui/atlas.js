@@ -1,12 +1,12 @@
 // The sheet with the map of Poland: ready flights, search and any point you click.
 import { project, unproject } from '../core/geo.js';
-import { PLACES, customPlace } from '../core/places.js';
-import { readGazetteer, search } from '../core/search.js';
+import { CENTRES, PLACES, customPlace } from '../core/places.js';
+import { findAddresses, readGazetteer, search } from '../core/search.js';
 import MAP from '../data/map.json';
 
 // Where a name goes so that neighbours in the south do not collide.
-const SIDE = { tatry: 'left', 'morskie-oko': 'under', pieniny: 'up', krakow: 'left', ojcow: 'up', gdansk: 'left', bieszczady: 'corner', kazimierz: 'left' };
-const RADIUS = { szczyt: [2400, 210], 'przełęcz': [2200, 200], jezioro: [2400, 220], zamek: [900, 140], miejscowość: [1500, 190], wodospad: [1200, 170], wyspa: [1800, 180], latarnia: [1000, 130] };
+const SIDE = { tatry: 'left', 'morskie-oko': 'under', pieniny: 'up', krakow: 'left', ojcow: 'up', gdansk: 'left', bieszczady: 'corner', kazimierz: 'left', namyslow: 'up', karkonosze: 'up', sniezka: 'up', boguszow: 'under' };
+const RADIUS = { szczyt: [2400, 210], 'przełęcz': [2200, 200], jezioro: [2400, 220], zamek: [600, 100], miejscowość: [900, 125], adres: [420, 75], wodospad: [1200, 170], wyspa: [1800, 180], latarnia: [1000, 130] };
 
 const share = (lon, lat) => { const p = project(lon, lat); return { x: (p.u - MAP.u0) / (MAP.u1 - MAP.u0), y: (p.v - MAP.v0) / (MAP.v1 - MAP.v0) }; };
 const $ = (id) => document.getElementById(id);
@@ -19,17 +19,19 @@ export class Atlas {
     this.list = $('found');
     this.results = [];
     this.active = -1;
-    for (const place of PLACES) {
-      $('pins').append(this.pin(place));
+    for (const place of [...PLACES, ...CENTRES]) {
+      const centre = CENTRES.includes(place);
+      const pin = this.pin(place);
+      if (centre) pin.classList.add('small');
+      $('pins').append(pin);
       const li = document.createElement('li');
       const b = document.createElement('button');
-      const small = document.createElement('span');
-      small.textContent = place.region;
-      b.append(place.name, small);
+      b.textContent = place.name;
+      b.title = place.region;
       b.dataset.id = place.id;
       b.addEventListener('click', () => this.choose(place));
       li.append(b);
-      $('ready').append(li);
+      $(centre ? 'centres' : 'flights').append(li);
     }
     this.spot = this.pin({ id: '', name: '', lon: 0, lat: 0 });
     this.spot.className = 'spot';
@@ -91,7 +93,19 @@ export class Atlas {
     const query = this.input.value;
     const names = await this.loadNames();
     if (query !== this.input.value) return;
-    this.results = search(names, query);
+    this.show(query, search(names, query));
+    // Not a town: perhaps a street. The question goes to the state register of addresses, once typing stops.
+    clearTimeout(this.wait);
+    if (query.trim().length > 4 && (this.results.length < 3 || /[\d,]/.test(query))) {
+      this.wait = setTimeout(async () => {
+        const found = await findAddresses(query).catch(() => []);
+        if (query === this.input.value && found.length) this.show(query, [...found, ...search(names, query, 3)]);
+      }, 450);
+    }
+  }
+
+  show(query, results) {
+    this.results = results;
     this.active = this.results.length ? 0 : -1;
     this.list.replaceChildren(...this.results.map((p, i) => {
       const li = document.createElement('li');
@@ -106,7 +120,7 @@ export class Atlas {
     if (query.trim() && !this.results.length) {
       const li = document.createElement('li');
       li.className = 'none';
-      li.textContent = 'Nie ma takiej nazwy w spisie. Możesz wskazać punkt na mapie.';
+      li.textContent = 'Nie ma takiej nazwy w spisie. Spróbuj: miasto, ulica numer.';
       this.list.append(li);
     }
     this.showList(Boolean(query.trim()));
@@ -140,10 +154,10 @@ export class Atlas {
     const p = this.results[i];
     this.input.value = '';
     this.input.blur();
-    const near = PLACES.find((q) => q.name === p.name && Math.hypot(q.lon - p.lon, q.lat - p.lat) < 0.03);
+    const near = [...CENTRES, ...PLACES].find((q) => q.name === p.name && Math.hypot(q.lon - p.lon, q.lat - p.lat) < 0.03);
     if (near) return this.choose(near);
     const [radius, clearance] = RADIUS[p.kind] ?? [2000, 200];
-    this.choose({ ...customPlace(p.lon, p.lat, p.name, p.region), radius, clearance });
+    this.choose({ ...customPlace(p.lon, p.lat, p.name, p.region), radius, clearance, after: ['miejscowość', 'adres', 'zamek'].includes(p.kind) ? 135 : undefined });
   }
 
   choose(place) {

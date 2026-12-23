@@ -3,7 +3,8 @@ import { Frame } from '../core/geo.js';
 import { seeded, tileSeed } from '../core/random.js';
 import { DEM_SIZE, Grid, decodeTile, subRegion, meshHeights, surfaceTexture } from './heights.js';
 import { CELLS, emptyCells, growCells, cellMeans, gainMap, applyGain } from './imagery.js';
-import { VECTOR_ZOOM, readVectorTile, paintMask, readLabels } from './vectors.js';
+import { VECTOR_ZOOM, readVectorTile, paintMask, paintRoads, readLabels } from './vectors.js';
+import { SURVEY_ZOOM, unpackSurvey } from './survey.js';
 import { Mesh, mapBuildings } from './buildings.js';
 import { unpackCity, cityMesh } from './city.js';
 import CITIES from '../data/cities.json';
@@ -21,6 +22,7 @@ const pictures = new Memory(60);
 const vectors = new Memory(14);
 const references = new Memory(12);
 const cities = new Memory(2);
+const surveys = new Memory(4);
 
 const running = new Map();
 
@@ -175,6 +177,31 @@ async function cityFor(frame, box, base) {
   return null;
 }
 
+/** Measured buildings around a tile, in its metres. Missing files (abroad, or none made) mean guessing. */
+async function surveyFor(z, x, y, size, base) {
+  const shift = z - SURVEY_ZOOM;
+  const [tx, ty] = [x >> shift, y >> shift];
+  const records = await surveys.get(`${tx}/${ty}`, async () => {
+    try {
+      const res = await fetchRetry(new URL(`wysokosci/${tx}/${ty}.bin`, base), { waits: [300, 1200] });
+      if (/html/.test(res.headers.get('content-type') ?? '')) return []; // a development server answers everything with the page
+      let data = await res.arrayBuffer();
+      const head = new Uint8Array(data, 0, 2);
+      if (head[0] === 0x1f && head[1] === 0x8b) data = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      return unpackSurvey(data);
+    } catch { return []; }
+  });
+  const side = size * 2 ** shift;
+  const [ox, oz] = [(x - (tx << shift)) * size, (y - (ty << shift)) * size];
+  const margin = 160; // an outline can reach far into the next tile
+  const out = [];
+  for (const r of records) {
+    const [px, pz] = [r.x * side - ox, r.y * side - oz];
+    if (px > -margin && pz > -margin && px < size + margin && pz < size + margin) out.push({ ...r, x: px, z: pz });
+  }
+  return out;
+}
+
 async function buildNode({ z, x, y, lon, lat, grid: n, base }) {
   const frame = new Frame(lon, lat);
   const box = frame.tileBox(z, x, y);
@@ -182,7 +209,7 @@ async function buildNode({ z, x, y, lon, lat, grid: n, base }) {
   const vz = Math.min(z, VECTOR_ZOOM);
   const shift = z - vz;
   const built = z >= VECTOR_ZOOM && z <= 16;
-  const [relief, paint, tile, city] = await Promise.all([heightsFor(z, x, y), colour(z, x, y), vectorTile(vz, x >> shift, y >> shift), built ? cityFor(frame, box, base) : null]);
+  const [relief, paint, tile, city, survey] = await Promise.all([heightsFor(z, x, y), colour(z, x, y), vectorTile(vz, x >> shift, y >> shift), built ? cityFor(frame, box, base) : null, built ? surveyFor(z, x, y, size, base) : null]);
   const S = 512;
   const mesh = meshHeights(relief.grid, relief.region, n);
   const surface = surfaceTexture(relief.grid, relief.region, S, size / S);
@@ -190,6 +217,12 @@ async function buildNode({ z, x, y, lon, lat, grid: n, base }) {
   const ctx = context('mask', S);
   paintMask(ctx, tile, region, size);
   const mask = ctx.getImageData(0, 0, S, S).data;
+  if (z >= 15) {
+    const roads = context('roads', S);
+    roads.putImageData(new ImageData(new Uint8ClampedArray(paint.data), S, S), 0, 0);
+    paintRoads(roads, tile, region, size);
+    paint.data = roads.getImageData(0, 0, S, S).data;
+  }
   const albedo = new Uint8Array(paint.data.buffer);
   for (let k = 0; k < mask.length; k += 4) {
     surface[k + 2] = mask[k];
@@ -212,6 +245,7 @@ async function buildNode({ z, x, y, lon, lat, grid: n, base }) {
       const source = paint.photo ?? albedo;
       trees = plantTrees({
         size, random, ground, spacing: z === 16 ? 6.6 : 9.5,
+        takenAt: (a, b) => mask[pixel(a, b) + 2] > 60,
         forestAt: (a, b) => mask[pixel(a, b) + 1] / 255,
         waterAt: (a, b) => mask[pixel(a, b)] / 255,
         photoAt: (a, b) => { const k = pixel(a, b); return [source[k], source[k + 1], source[k + 2]]; },
@@ -220,7 +254,7 @@ async function buildNode({ z, x, y, lon, lat, grid: n, base }) {
     }
     const mesh3d = new Mesh();
     const skip = city && ((a, b) => Math.hypot(a - city.offset.x, b - city.offset.z) < city.radius);
-    mapBuildings(mesh3d, tile, { region, size, ground, colorAt: soft, random, skip });
+    mapBuildings(mesh3d, tile, { region, size, ground, colorAt: soft, random, skip, survey });
     if (city) cityMesh(mesh3d, city.buildings, { ...city, size, colorAt: soft, random, ground });
     buildings = mesh3d.arrays();
   }
@@ -250,7 +284,7 @@ async function buildLabels({ tiles, lon, lat }) {
   const found = await Promise.all(tiles.map(async ({ z, x, y }) => {
     const tile = await vectorTile(z, x, y);
     const box = frame.tileBox(z, x, y);
-    return tile ? readLabels(tile).map(({ u, v, ...rest }) => ({ ...rest, x: box.x0 + u * box.size, z: box.z0 + v * box.size })) : [];
+    return tile ? readLabels(tile, z >= VECTOR_ZOOM).map(({ u, v, ...rest }) => ({ ...rest, x: box.x0 + u * box.size, z: box.z0 + v * box.size })) : [];
   }));
   return { labels: found.flat() };
 }

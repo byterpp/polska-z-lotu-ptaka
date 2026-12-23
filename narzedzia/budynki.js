@@ -3,6 +3,8 @@
 // OpenStreetMap knows the outlines, but often not the heights: Malbork castle would be 5 m tall.
 // Download the packages of the counties and unpack each into a folder named after the city:
 //   https://integracja.gugik.gov.pl/Budynki3D/pobierz.php?plik=powiaty/1261_gml.zip        krakow     (LOD2: real roofs)
+//   https://integracja.gugik.gov.pl/Budynki3D/pobierz.php?plik=powiaty/1661_gml.zip        opole      (LOD2)
+//   https://integracja.gugik.gov.pl/Budynki3D/pobierz.php?plik=powiaty/1606_gml.zip        namyslow   (LOD2)
 //   https://integracja.gugik.gov.pl/Budynki3D/pobierz.php?plik=powiaty/0614_gml.zip        kazimierz  (LOD2)
 //   https://integracja.gugik.gov.pl/Budynki3D/pobierz.php?plik=powiaty/lod1/2209_gml.zip   malbork    (LOD1: blocks)
 //   https://integracja.gugik.gov.pl/Budynki3D/pobierz.php?plik=powiaty/lod1/2261_gml.zip   gdansk     (LOD1)
@@ -19,12 +21,18 @@ import { fromPl1992 } from './pl1992.js';
 const BRICK = {
   malbork: [[19.0275, 54.0402, 190]],
   gdansk: [[18.6531, 54.34985, 52], [18.6529, 54.3487, 45], [18.6466, 54.3523, 60], [18.6497, 54.3547, 60]],
+  opole: [[17.9190, 50.6712, 40], [17.9232, 50.6672, 34], [17.9181, 50.6693, 14]],
+  namyslow: [[17.7199, 51.0759, 45], [17.7164, 51.0757, 16], [17.7131, 51.0775, 40]],
   krakow: [[19.9391, 50.0617, 42], [19.9354, 50.0546, 32], [19.9373, 50.0594, 45], [19.9384, 50.0560, 40]],
 };
-// In none of the sources: the main tower of the High Castle in Malbork, about 66 m. Placed by hand.
-const EXTRA = { malbork: [{ lon: 19.02815, lat: 54.03950, half: 5.2, bottom: 0, eaves: 58, top: 66 }] };
+// In none of the sources, so placed by hand: the main tower of the High Castle in Malbork, about 66 m, and the
+// spires of the cathedral in Opole, about 73 m (the survey ends at 62 m, where the towers do).
+const EXTRA = {
+  opole: [{ x: -157, z: -195, half: 3.3, bottom: 53, eaves: 56, top: 73 }, { x: -151, z: -180, half: 3.3, bottom: 53, eaves: 56, top: 73 }],
+  malbork: [{ lon: 19.02815, lat: 54.03950, half: 5.2, bottom: 0, eaves: 58, top: 66 }],
+};
 
-const RADIUS = { krakow: 1500, kazimierz: 1500, malbork: 1300, gdansk: 1500 };
+const RADIUS = { opole: 1500, namyslow: 1300, krakow: 1500, kazimierz: 1500, malbork: 1300, gdansk: 1500 };
 
 const numbers = (text) => text.trim().split(/\s+/).map(Number);
 
@@ -99,7 +107,7 @@ for (const [id, radius] of Object.entries(RADIUS)) {
   const blocks = buildings.some((b) => b.outline);
   if (blocks) buildings.push(...await towers(place, frame, radius));
   for (const e of EXTRA[id] ?? []) {
-    const { x, z } = frame.toLocal(e.lon, e.lat);
+    const { x, z } = e.lon ? frame.toLocal(e.lon, e.lat) : e;
     buildings.push({ ...e, tower: [[[x - e.half, z - e.half], [x + e.half, z - e.half], [x + e.half, z + e.half], [x - e.half, z + e.half]]] });
   }
   const packed = packCity(buildings);

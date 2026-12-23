@@ -70,9 +70,14 @@ h1 { font-size: 1.75rem; line-height: 1.1; font-weight: 680; font-stretch: 112%;
 #pins .spot { pointer-events: none; }
 #pins .spot::before { background: var(--water); }
 .hint { color: var(--ink-soft); font-size: .92rem; }
-#ready { list-style: none; margin: 0 -.5rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; overflow: auto; flex: 0 1 auto; }
-#ready button { width: 100%; text-align: left; padding: .38rem .5rem; font-weight: 580; line-height: 1.2; white-space: normal; }
-#ready span { display: block; font-weight: 420; font-size: .84rem; color: var(--ink-soft); }
+#ready { margin: 0 -.5rem; overflow: auto; flex: 0 1 auto; min-height: 9rem; }
+#ready h2 { font-size: .95rem; font-weight: 680; padding: .35rem .5rem .1rem; }
+#ready ul { list-style: none; margin: 0 0 .3rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
+#pins .small::before { width: 9px; height: 9px; left: -4.5px; top: -4.5px; background: #7a4a2b; }
+#pins .small span { display: none; }
+#pins .small:hover { z-index: 2; }
+#pins .small:hover span { display: block; }
+#ready button { width: 100%; height: 100%; text-align: left; padding: .3rem .5rem; font-size: .92rem; font-weight: 580; line-height: 1.2; white-space: normal; }
 #ready [aria-current="true"] { background: var(--paper-deep); }
 
 /* Deck */
@@ -116,6 +121,11 @@ a { color: var(--water); text-underline-offset: 2px; }
 .label small { display: block; font-size: .76rem; font-weight: 480; font-variant-numeric: tabular-nums; }
 .label.water { color: #cfeaf8; font-style: italic; font-weight: 520; }
 .label.place { font-stretch: 88%; font-size: .92rem; }
+
+.label.street { font-size: .78rem; font-weight: 560; font-stretch: 84%; color: #fff6dc; }
+.label.street > div { transform: translate(-50%, calc(-100% - 8px)); }
+.label.street > div::after { height: 6px; }
+.label.landmark { font-size: .82rem; color: #ffe3c2; }
 
 /* Loading: the trail being painted */
 #progress { position: absolute; left: 0; right: 0; top: 0; height: 9px; background: linear-gradient(#fff 0 3px, var(--trail) 3px 6px, #fff 6px); transform-origin: 0 0; transform: scaleX(0); transition: transform .4s, opacity .8s .2s; }

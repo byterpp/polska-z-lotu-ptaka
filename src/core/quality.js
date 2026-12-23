@@ -2,14 +2,14 @@
 // touch screens are small and very dense, so there the limit is the number of pixels, `megapixels`.
 
 export const QUALITY = {
-  low: { name: 'Niska', ratio: 0.7, megapixels: 0.75, grid: 64, tilePixels: 620, maxZoom: 16, downloads: 10, memory: 200, trees: 0.35, fogScale: 3, fogSteps: 28, samples: 0, shadows: 1024 },
-  medium: { name: 'Średnia', ratio: 1, megapixels: 1.3, grid: 64, tilePixels: 540, maxZoom: 17, downloads: 12, memory: 300, trees: 0.7, fogScale: 2, fogSteps: 36, samples: 4, shadows: 2048 },
-  high: { name: 'Wysoka', ratio: 1.5, megapixels: 2.2, grid: 128, tilePixels: 480, maxZoom: 17, downloads: 14, memory: 420, trees: 1, fogScale: 2, fogSteps: 52, samples: 4, shadows: 2048 },
+  low: { name: 'Niska', ratio: 0.7, megapixels: 0.75, grid: 64, tilePixels: 620, maxZoom: 16, downloads: 10, memory: 200, trees: 0.35, fogScale: 3, fogSteps: 28, samples: 0, shadows: 1024, sharp: 1 },
+  medium: { name: 'Średnia', ratio: 1, megapixels: 1.3, grid: 64, tilePixels: 540, maxZoom: 17, downloads: 12, memory: 300, trees: 0.7, fogScale: 2, fogSteps: 36, samples: 4, shadows: 2048, sharp: 5 },
+  high: { name: 'Wysoka', ratio: 1.5, megapixels: 2.2, grid: 128, tilePixels: 480, maxZoom: 17, downloads: 14, memory: 420, trees: 1, fogScale: 2, fogSteps: 52, samples: 4, shadows: 2048, sharp: 12 },
 };
 
 /** The same level for a phone or tablet: a sharper picture, paid for with less mist detail, fewer trees and tiles. */
 export function forTouch(quality, scale = 1) {
-  return { ...quality, touch: true, megapixels: quality.megapixels * scale, tilePixels: quality.tilePixels * 1.35, trees: quality.trees * 0.75, fogScale: 3 };
+  return { ...quality, touch: true, megapixels: quality.megapixels * scale, tilePixels: quality.tilePixels * 1.35, trees: quality.trees * 0.75, fogScale: 3, sharp: Math.ceil(quality.sharp / 3) };
 }
 
 /** Pixels to draw per CSS pixel. */

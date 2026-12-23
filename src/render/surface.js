@@ -11,6 +11,16 @@ const vec3 SNOW = vec3(0.84, 0.88, 0.94);
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 `;
 
+/** Where photographed models of a city stand (render/facades.js): 1 there, 0 elsewhere. */
+const MODELS = /* glsl */`
+uniform sampler2D tModels;
+uniform vec4 uModels;
+float modelAt(vec2 xz) {
+  vec2 uv = (xz - uModels.xy) * uModels.z;
+  if (uModels.w < 0.5 || min(uv.x, uv.y) < 0.0 || max(uv.x, uv.y) > 1.0) return 0.0;
+  return texture(tModels, uv).r;
+}`;
+
 const GROUND_VERTEX = /* glsl */`
 precision highp sampler2D;
 uniform sampler2D tHeight;
@@ -21,7 +31,7 @@ uniform float uFade;
 uniform vec3 uEye;
 out vec2 vUv;
 out vec3 vRel;
-${CURVE}
+${CURVE}${MODELS}
 void main() {
   float h = texelFetch(tHeight, ivec2(position.xy), 0).r;
   if (uFade < 1.0) {
@@ -34,6 +44,8 @@ void main() {
   }
   vUv = position.xy / uTile.w;
   vec3 rel = vec3(uTile.x + vUv.x * uTile.z, h - uEye.y - position.z * (uTile.z * 0.03 + 2.0), uTile.y + vUv.y * uTile.z);
+  // The model brings its own streets; the ground waits just below them and closes any cracks.
+  rel.y -= 2.5 * step(0.5, modelAt(rel.xz + uEye.xz));
   vRel = bend(rel);
   gl_Position = projectionMatrix * viewMatrix * vec4(vRel, 1.0);
 }`;
@@ -219,6 +231,8 @@ uniform float uGrow;
 
 const BUILDING_VERTEX = /* glsl */`
 in vec4 data;
+in vec3 color;
+out vec3 vColor;
 ${THING_UNIFORMS}
 out vec3 vRel;
 out vec3 vNormal;
@@ -229,44 +243,116 @@ void main() {
   vRel = bend(rel);
   vNormal = normal;
   vData = data;
+  vColor = color;
   gl_Position = projectionMatrix * viewMatrix * vec4(vRel, 1.0);
 }`;
 
-const BUILDING_FRAGMENT = `${FRAGMENT_HEAD}
+const BUILDING_FRAGMENT = `${FRAGMENT_HEAD}${MODELS}
 in vec3 vRel;
 in vec3 vNormal;
 in vec4 vData;
+in vec3 vColor;
 uniform sampler2D tAlbedo;
 uniform float uLamps;
+
+// 1 inside [a, b], with an edge as soft as a pixel.
+float band(float x, float a, float b, float soft) { return smoothstep(a - soft, a + soft, x) * smoothstep(b + soft, b - soft, x); }
+
+/** Colour of a wall at (metres along, metres up). Kinds as in tiles/style.js. */
+vec3 facade(vec2 p, int style, float seed, vec3 paint, out float glass, out vec2 id) {
+  vec3 c = paint;
+  vec2 w = max(fwidth(p), 1e-4);
+  float seen = 1.0 - smoothstep(0.45, 1.6, max(w.x, w.y)); // from far away windows melt into the wall
+  vec2 cell = vec2(2.9, 2.9);
+  vec4 frame = vec4(0.3, 0.7, 0.32, 0.8); // window in its cell: left, right, bottom, top
+  float skip = 0.0;
+  if (style == 0) { cell = vec2(3.4, 2.8); frame = vec4(0.32, 0.68, 0.32, 0.78); skip = 0.35; }
+  else if (style == 1) { cell = vec2(4.6, 6.5); frame = vec4(0.42, 0.58, 0.25, 0.8); skip = 0.15; }
+  else if (style == 2) { cell = vec2(3.0, 2.8); frame = vec4(0.18, 0.82, 0.32, 0.82); }
+  else if (style == 3) { cell = vec2(2.3, 3.6); frame = vec4(0.28, 0.72, 0.24, 0.8); }
+  else if (style == 4) { cell = vec2(5.5, 4.5); frame = vec4(0.1, 0.9, 0.6, 0.82); skip = 0.45; }
+  else { cell = vec2(4.4, 9.0); frame = vec4(0.38, 0.62, 0.22, 0.86); }
+  vec2 q = p / cell;
+  vec2 f = fract(q);
+  id = floor(q);
+  vec2 soft = clamp(w / cell, 0.004, 0.3);
+  float base = smoothstep(0.75 + w.y, 0.65 - w.y, p.y);
+
+  if (style == 1) {
+    // Courses of brick close up, uneven firing from farther away.
+    vec2 b = p / vec2(0.27, 0.085);
+    b.x += 0.5 * mod(floor(b.y), 2.0);
+    float close = 1.0 - smoothstep(0.02, 0.07, w.y);
+    float joint = max(1.0 - smoothstep(0.03, 0.09, fract(b.x)), 1.0 - smoothstep(0.08, 0.2, fract(b.y)));
+    c = mix(c, vec3(0.5, 0.44, 0.38), joint * close * 0.55);
+    c *= 0.86 + 0.28 * mix(noise2(p * 0.7), hash1(floor(b)), close * 0.6);
+  } else if (style == 2) {
+    // Blocks of flats: joints between slabs, loggias in columns, a stripe of colour as after insulation.
+    float column = hash1(vec2(id.x, seed * 57.0));
+    float loggia = step(0.62, column);
+    float accent = step(0.8, hash1(vec2(floor(id.x / 3.0), seed * 23.0)));
+    // Honey, brick, olive or pale blue: what Polish estates are really painted with.
+    float pick = fract(seed * 5.3);
+    vec3 tone = pick < 0.35 ? vec3(0.62, 0.42, 0.18) : pick < 0.6 ? vec3(0.5, 0.24, 0.16) : pick < 0.82 ? vec3(0.4, 0.44, 0.24) : vec3(0.32, 0.42, 0.52);
+    c = mix(c, mix(paint, tone, 0.55), accent * 0.75);
+    c *= 1.0 - 0.16 * seen * max(1.0 - smoothstep(0.0, 0.02 + soft.y, f.y), 1.0 - smoothstep(0.0, 0.015 + soft.x, f.x));
+    float hole = loggia * band(f.x, 0.06, 0.94, soft.x) * band(f.y, 0.36, 0.95, soft.y);
+    c = mix(c, c * 0.42, hole * seen);
+    c = mix(c, c * 0.88, loggia * band(f.x, 0.06, 0.94, soft.x) * band(f.y, 0.03, 0.36, soft.y) * seen);
+  } else if (style == 3) {
+    // Tenements: shop fronts below, a moulding over every floor, a frame around each window.
+    float shops = smoothstep(3.6 + w.y, 3.5 - w.y, p.y);
+    c = mix(c, c * 0.72, shops);
+    c = mix(c, min(vec3(1.0), paint * 1.18), band(f.y, 0.93, 1.0, soft.y) * seen * (1.0 - shops));
+    c = mix(c, min(vec3(1.0), paint * 1.22), band(f.x, frame.x - 0.07, frame.y + 0.07, soft.x) * band(f.y, frame.z - 0.05, frame.w + 0.06, soft.y) * seen * (1.0 - shops));
+    if (p.y < 3.6) { cell = vec2(3.4, 3.6); q = p / cell; f = fract(q); id = floor(q); frame = vec4(0.1, 0.9, 0.1, 0.78); }
+  } else if (style == 4) {
+    float close = 1.0 - smoothstep(0.05, 0.2, w.x);
+    c *= 1.0 - 0.14 * close * step(0.5, fract(p.x / 0.3));
+    float gate = step(0.72, hash1(vec2(floor(p.x / 11.0), seed * 9.0))) * band(fract(p.x / 11.0), 0.3, 0.68, w.x / 11.0) * smoothstep(3.8 + w.y, 3.7 - w.y, p.y);
+    c = mix(c, c * 0.5, gate);
+  } else c *= 0.94 + 0.12 * noise2(p * 0.8);
+  if (style != 4) c = mix(c, vec3(luma(c)) * 0.62, base * 0.75);
+  c *= 0.94 + 0.1 * noise2(vec2(p.x * 0.25, p.y * 0.12) + seed * 40.0); // weather
+
+  float there = step(skip, hash1(id + seed * 37.0)) * step(0.3, p.y);
+  float pane = band(f.x, frame.x, frame.y, soft.x) * band(f.y, frame.z, frame.w, soft.y) * there;
+  if (style == 1 || style == 5) pane *= smoothstep(0.03, 0.0, length(max(vec2(abs(f.x - 0.5) - (frame.y - 0.5) * 0.2, (f.y - frame.w + 0.1) * 0.8), 0.0)) - (frame.y - 0.5)); // arched top
+  float bar = max(1.0 - smoothstep(0.012, 0.012 + soft.x, abs(f.x - 0.5)), 0.0) * step(max(w.x, w.y), 0.12);
+  vec3 dark = mix(vec3(0.045, 0.055, 0.065), vec3(0.16, 0.18, 0.2), hash1(id * 1.7 + seed));
+  dark = mix(dark, vec3(0.75), bar * 0.8);
+  // Far away the average of wall and glass is kept, so that a block does not turn plain.
+  float share = (frame.y - frame.x) * (frame.w - frame.z) * (1.0 - skip);
+  c = mix(mix(c, dark, share * 0.7), mix(c, dark, pane * 0.92), seen);
+  glass = pane * seen;
+  return c;
+}
 void main() {
   vec3 n = normalize(vNormal);
   vec3 world = unbend(vRel) + uEye;
+  if (modelAt(world.xz) > 0.5) discard;
   float seed = vData.w;
   vec3 sun = sunOn(vRel + n * 0.6, world + n * 0.6);
   vec3 c;
   vec3 glow = vec3(0.0);
   float dist = length(vRel);
-  if (vData.z > 0.5) {
+  if (vData.z > 8.5) {
     c = texture(tAlbedo, vData.xy).rgb * 1.1;
     float cover = uSnow * smoothstep(0.35, 0.62, n.y) * (0.75 + 0.25 * noise2(world.xz * 0.4));
     c = mix(c, SNOW, cover);
   } else {
-    // Plaster in a few shades, brick now and then, and a grid of windows.
-    vec3 plaster = mix(vec3(0.62, 0.55, 0.43), vec3(0.58, 0.57, 0.54), fract(seed * 7.3));
-    plaster = mix(plaster, vec3(0.66, 0.5, 0.3), step(0.8, fract(seed * 13.7)) * 0.7);
-    c = mix(plaster, vec3(0.34, 0.15, 0.09), vData.z > 0.1 ? 1.0 : step(0.88, fract(seed * 3.1)));
-    vec2 cell = vec2(vData.x / 2.7, vData.y / 3.2);
-    vec2 f = fract(cell);
-    vec2 id = floor(cell);
-    float sharp = clamp(fwidth(cell.y) * 1.5, 0.02, 0.5);
-    float pane = smoothstep(0.28 - sharp, 0.28 + sharp, f.x) * smoothstep(0.72 + sharp, 0.72 - sharp, f.x) * smoothstep(0.3 - sharp, 0.3 + sharp, f.y) * smoothstep(0.8 + sharp, 0.8 - sharp, f.y);
-    pane *= step(0.0, vData.y) * (1.0 - smoothstep(0.35, 0.9, fwidth(cell.y)));
-    c = mix(c, vec3(0.05, 0.06, 0.07), pane * 0.85);
+    float glass;
+    vec2 id;
+    vec3 paint = pow(vColor, vec3(2.2)) * 0.82;
+    c = facade(vData.xy, int(vData.z + 0.5), seed, paint, glass, id);
     float lit = step(0.9, hash1(id + seed * 91.0));
-    glow = vec3(1.0, 0.55, 0.2) * pane * lit * uLamps * 0.02;
-    c *= mix(0.62, 1.0, smoothstep(-1.0, 5.0, vData.y));
+    glow = vec3(1.0, 0.55, 0.2) * glass * lit * uLamps * 0.02;
+    c *= mix(0.72, 1.0, smoothstep(-1.0, 4.0, vData.y));
   }
-  vec3 light = sun * max(0.0, dot(n, uSun)) + ambient(n) * mix(0.75, 1.0, n.y * 0.5 + 0.5) * openness(world.xz);
+  // Streets are full of light bounced off other walls, which is warmer than the sky.
+  vec3 sky = ambient(n);
+  sky = mix(vec3(luma(sky)), sky, 0.55);
+  vec3 light = sun * max(0.0, dot(n, uSun)) + sky * mix(1.05, 1.2, n.y * 0.5 + 0.5) * openness(world.xz);
   outColor = vec4(c * light / PI + glow, 1.0);
 }`;
 
@@ -279,12 +365,12 @@ in vec4 place;
 in vec4 look;
 ${THING_UNIFORMS}
 uniform float uTreeRange;
-${CURVE}
+${CURVE}${MODELS}
 vec3 treeVertex(out float keep) {
   vec3 root = place.xyz + vec3(uTile.x, -uEye.y, uTile.y);
   float dist = length(root);
   // Trees shrink into the ground near the end of their range instead of popping.
-  keep = uGrow * (1.0 - smoothstep(uTreeRange * 0.8, uTreeRange, dist));
+  keep = uGrow * (1.0 - smoothstep(uTreeRange * 0.8, uTreeRange, dist)) * step(modelAt(root.xz + uEye.xz), 0.5);
   float a = look.w * 6.283;
   mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
   vec3 p = position;
@@ -358,9 +444,11 @@ export function treeMaterial(shared, tile, conifer) {
 /** Same shapes seen from the sun, for the shadow map: only depth matters. */
 export function depthMaterials(shared, tile) {
   const fragmentShader = 'precision highp float;\nout vec4 outColor;\nvoid main() { outColor = vec4(1.0); }';
-  const make = (vertexShader) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: { ...shared, ...tile }, side: THREE.DoubleSide });
+  // A guessed house hidden by a photographed model must not cast a shadow either.
+  const houses = `precision highp float;\nprecision highp sampler2D;\nin vec3 vRel;\nout vec4 outColor;\nuniform vec3 uEye;\n${MODELS}\nvoid main() { if (modelAt(vRel.xz + uEye.xz) > 0.5) discard; outColor = vec4(1.0); }`;
+  const make = (vertexShader, shader = fragmentShader) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader: shader, uniforms: { ...shared, ...tile }, side: THREE.DoubleSide });
   return {
-    building: () => make(BUILDING_VERTEX),
+    building: () => make(BUILDING_VERTEX, houses),
     tree: () => make(`${TREE_BODY}\nvoid main() { float keep; vec3 p = treeVertex(keep); gl_Position = keep < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0); }`),
   };
 }

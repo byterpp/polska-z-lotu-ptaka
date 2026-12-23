@@ -21,3 +21,28 @@ export function search(places, query, limit = 7) {
   }
   return found.sort((a, b) => b.score - a.score || a.p.name.localeCompare(b.p.name, 'pl')).slice(0, limit).map((f) => f.p);
 }
+
+/** Nearest town or peak to a point: [name, distance in km]. */
+export function nearest(places, lon, lat) {
+  let best = [null, Infinity];
+  for (const p of places) {
+    const d = Math.hypot((p.lon - lon) * Math.cos((lat * Math.PI) / 180), p.lat - lat) * 111.2;
+    if (d < best[1]) best = [p, d];
+  }
+  return best;
+}
+
+/** Reads the answer of the state address service (GUGiK UUG); it gives degrees when asked for EPSG:4326. */
+export function readAddresses(answer) {
+  return Object.values(answer?.results ?? {}).slice(0, 5).flatMap((r) => {
+    const [lon, lat] = [Number(r.x), Number(r.y)];
+    if (!(lon > 14 && lon < 24.3 && lat > 48.9 && lat < 55)) return [];
+    const street = [r.street, r.number].filter(Boolean).join(' ');
+    return [{ name: street ? `${street}, ${r.city}` : r.city, region: (r.jednostka ?? '').replace(/[{}]/g, '').split(',')[1] ?? '', kind: 'adres', lon, lat, weight: 50 }];
+  });
+}
+
+export async function findAddresses(query) {
+  const res = await fetch(`https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=${encodeURIComponent(query.trim())}`, { signal: AbortSignal.timeout(6000) });
+  return readAddresses(await res.json());
+}

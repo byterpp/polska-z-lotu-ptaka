@@ -1,6 +1,7 @@
 // Shadow map for trees and buildings in the area ahead of the camera. Hills have their own (shadows.js).
 import * as THREE from 'three';
 
+const EVERY = 3; // frames
 const REACH = 2200; // how far towards the sun something can stand and still cast a shadow here
 
 export class ObjectShadows {
@@ -13,27 +14,39 @@ export class ObjectShadows {
     this.scene = new THREE.Scene();
     this.matrix = { value: new THREE.Matrix4() };
     this.on = { value: 0 };
+    this.focus = new THREE.Vector3();
+    this.at = new THREE.Vector3(); // the camera of the shadow map in the local frame
+    this.age = Infinity;
     Object.assign(shared, { tObjects: { value: this.target.depthTexture }, uObjectsMatrix: this.matrix, uObjectsOn: this.on });
   }
 
-  /** `focus` is the middle of the lit area in the local frame, `width` its side in metres. */
+  /**
+   * `focus` is the middle of the lit area in the local frame, `width` its side in metres.
+   * Drawn every third frame: nothing here moves by itself, so in between it is enough to shift the matrix by the flight.
+   */
   update(renderer, things, eye, focus, sun, width) {
     this.on.value = things.length && sun.y > 0.004 ? 1 : 0;
-    if (!this.on.value) return;
+    if (!this.on.value) { this.age = Infinity; return; }
+    if (++this.age < EVERY && things.length === this.count && this.focus.distanceToSquared(focus) < 900) {
+      this.place(eye);
+      return;
+    }
+    Object.assign(this, { age: 0, count: things.length });
+    this.focus.copy(focus);
     const back = new THREE.Vector3(sun.x, sun.y, sun.z);
     const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
     const up = back.clone().cross(right);
     // Whole texels only, otherwise shadows crawl as the camera moves.
     const texel = width / this.size;
     const snap = (axis) => { const v = focus.dot(axis); return Math.round(v / texel) * texel - v; };
-    const centre = focus.clone().addScaledVector(right, snap(right)).addScaledVector(up, snap(up)).sub(eye);
+    const centre = focus.clone().addScaledVector(right, snap(right)).addScaledVector(up, snap(up));
     const c = this.camera;
     c.left = c.bottom = -width / 2;
     c.right = c.top = width / 2;
     c.updateProjectionMatrix();
-    c.matrix.makeBasis(right, up, back).setPosition(centre.addScaledVector(back, REACH));
-    c.updateMatrixWorld(true);
-    this.matrix.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    c.matrix.makeBasis(right, up, back);
+    this.at.copy(centre).addScaledVector(back, REACH);
+    this.place(eye);
 
     const flat = Math.hypot(sun.x, sun.z);
     const toSun = Math.min(REACH, 60 / Math.max(sun.y / flat, 0.02));
@@ -54,5 +67,13 @@ export class ObjectShadows {
     renderer.clear();
     renderer.render(this.scene, c);
     for (const [mesh, parent] of used) { mesh.material = mesh.userData.material; parent?.add(mesh); }
+  }
+
+  /** Everything is drawn relative to the eye, so the matrix follows it. */
+  place(eye) {
+    const c = this.camera;
+    c.matrix.setPosition(this.at.x - eye.x, this.at.y - eye.y, this.at.z - eye.z);
+    c.updateMatrixWorld(true);
+    this.matrix.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
   }
 }

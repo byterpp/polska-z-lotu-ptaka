@@ -7,6 +7,7 @@ import { Region } from './region.js';
 import { Terrain } from './terrain.js';
 import { ObjectShadows } from './objects.js';
 import { Snowfall } from './snowfall.js';
+import { Facades } from './facades.js';
 import { target } from './pass.js';
 import { forTouch, renderRatio } from '../core/quality.js';
 
@@ -39,6 +40,7 @@ export class View {
     this.objects = new ObjectShadows(shared);
     this.scene = new THREE.Scene();
     this.scene.matrixWorldAutoUpdate = false;
+    this.facades = new Facades({ renderer, shared, scene: this.scene });
     this.quality = quality;
     this.terrain = new Terrain({ renderer, shared, pool, scene: this.scene, quality: { ...quality, height: 900 } });
     this.air = new Air(shared);
@@ -122,11 +124,12 @@ export class View {
     this.region.updateSun(this.sun);
     this.atmosphere.update(renderer, eye.y, shared.uHaze.value);
     this.terrain.update(camera, eye, dt);
+    const models = this.facades.update(eye, this.terrain.isVisible, this.quality.sharp ?? 4);
     if (this.region.current) {
       const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
       const focus = eye.clone().addScaledVector(ahead, 620);
       focus.y = this.region.height(focus.x, focus.z);
-      this.objects.update(renderer, this.terrain.things ?? [], eye, focus, this.sun, 1500);
+      this.objects.update(renderer, [...(this.terrain.things ?? []), ...models], eye, focus, this.sun, 1500);
     }
 
     this.air.setCamera(camera);

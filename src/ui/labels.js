@@ -1,6 +1,6 @@
 // Names of peaks, lakes and towns over the landscape.
 
-const LIMIT = 12;
+const LIMIT = 16;
 
 export class Labels {
   constructor(box) {
@@ -48,13 +48,13 @@ export class Labels {
       const candidates = [];
       for (const item of this.items) {
         const distance = Math.hypot(item.x - eye.x, item.z - eye.z);
-        const range = item.kind === 'peak' ? 26000 : item.kind === 'place' ? 5000 + item.weight * 170 : 9000;
-        if (distance > range || distance < 250) continue;
+        const range = item.kind === 'peak' ? 26000 : item.kind === 'place' ? 5000 + item.weight * 170 : item.kind === 'street' ? 900 : item.kind === 'landmark' ? 1500 : 9000;
+        if (distance > range || distance < (item.kind === 'street' || item.kind === 'landmark' ? 40 : 250)) continue;
         item.y ??= ground(item.x, item.z);
         const at = toScreen(item.x, item.y + 8, item.z);
         const half = 14 + item.name.length * 4;
         if (!at || at[0] < half || at[0] > width - half || at[1] < 90 || at[1] > screenHeight - 90) continue;
-        candidates.push({ item, at, half, score: item.weight - distance / 320 + (item.shown ? 9 : 0) });
+        candidates.push({ item, at, half, score: item.weight - distance / (item.kind === 'street' ? 60 : 320) + (item.shown ? 9 : 0) });
       }
       candidates.sort((a, b) => b.score - a.score);
       const taken = [];

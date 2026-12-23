@@ -3,6 +3,7 @@ import './ui/style.css';
 import { Frame } from './core/geo.js';
 import { sunrise, sunPosition, sunVector, clockText, dayText } from './core/sun.js';
 import { MODES, hashOf, parseHash } from './core/places.js';
+import { nearest } from './core/search.js';
 import { Pilot } from './core/pilot.js';
 import { WorkerPool } from './tiles/pool.js';
 import { CREDITS } from './tiles/sources.js';
@@ -50,6 +51,9 @@ function setSun() {
   return at;
 }
 
+/** Towns are shown in fuller light than mountains; a mode may ask for a later hour still. */
+const startMinutes = () => Math.max(mode.after, place.after ?? 0);
+
 /* ---------- choosing a flight ---------- */
 
 function say(text, seconds = 5) {
@@ -72,12 +76,14 @@ async function fly(next) {
   progress(0);
   flying = false;
   if (place.custom) say('Wczytuję teren…', 60);
+  if (/°/.test(place.name)) nameSpot(mine);
   await new Promise((done) => setTimeout(done, calm ? 0 : 260));
   if (mine !== turn) return;
   view.region.close();
   labels.set([]);
   view.terrain.open(frame);
-  minutes = mode.after;
+  view.facades.open(frame);
+  minutes = startMinutes();
   clockRuns = true;
   try {
     if (!(await view.region.open(frame, 0, 0)) || mine !== turn) return;
@@ -87,7 +93,7 @@ async function fly(next) {
   }
   $('help').classList.remove('on');
   const sun = setSun();
-  pilot.start(place, sun.azimuth + (place.side ?? 35) + (mode.turn ?? 0), (x, z) => view.region.height(x, z));
+  pilot.start(place, sun.azimuth + (place.side ?? 35) + (place.after ? 0 : mode.turn ?? 0), (x, z) => view.region.height(x, z));
   if (!pilot.paused && calm) setPaused(true);
   setManual(false);
   view.cut();
@@ -103,9 +109,18 @@ async function fly(next) {
   $('veil').classList.remove('on');
 }
 
+/** Coordinates tell nobody anything: a point picked on the map is called after the nearest town or peak. */
+async function nameSpot(mine) {
+  const [near, km] = nearest(await atlas.loadNames(), place.lon, place.lat);
+  if (mine !== turn || !near || km > 25) return;
+  place = { ...place, region: near.region, title: km < 1.2 ? near.name : `Okolice: ${near.name}` };
+  $('place').textContent = place.title;
+  document.title = `${place.title}: Polska z lotu ptaka`;
+}
+
 async function loadLabels(mine) {
   const tiles = [];
-  for (const [zoom, reach] of [[12, 1], [10, 1]]) {
+  for (const [zoom, reach] of [[14, 1], [12, 1], [10, 1]]) {
     const at = frame.tileAt(0, 0, zoom);
     for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) tiles.push({ z: zoom, x: Math.floor(at.x) + a, y: Math.floor(at.y) + b });
   }
@@ -132,7 +147,7 @@ function setMode(next, instant = false) {
   }
   view.setLook(mode.id, instant);
   if (instant) return;
-  minutes = mode.after;
+  minutes = startMinutes();
   clockRuns = true;
   history.replaceState(null, '', hashOf(place, mode));
   setSun();
@@ -298,7 +313,7 @@ function step(now) {
   last = now;
   if (flying) {
     // Time runs ten times faster than on a clock, until the morning is well under way.
-    if (clockRuns && !waiting && !pilot.paused && minutes < mode.after + 75) { minutes += (dt * 10) / 60; setSun(); }
+    if (clockRuns && !waiting && !pilot.paused && minutes < startMinutes() + 75) { minutes += (dt * 10) / 60; setSun(); }
     if (!waiting) pilot.update(dt);
     view.eye.set(pilot.eye.x, pilot.eye.y, pilot.eye.z);
     const { heading, pitch, roll } = pilot.view;

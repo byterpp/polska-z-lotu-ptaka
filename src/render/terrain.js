@@ -1,10 +1,12 @@
 // The ground under the flight: asks for tiles, keeps them in memory, and turns the chosen ones into meshes.
 import * as THREE from 'three';
 import { selectTiles, nodeKey, parentOf } from '../core/quadtree.js';
+import { coarsest } from '../core/relief.js';
 import { groundGeometry, groundMaterial, buildingMaterial, treeMaterial, treeGeometry, depthMaterials } from './surface.js';
 
 const FADE = 0.7; // seconds
-const GRID = 128; // quads along a side of every tile; lower quality draws every second one
+const GRID = 128; // quads along a side of every tile; flat ones and those of lower quality skip some
+const STEPS = [1, 2, 4, 8];
 
 function texture(data, width, options) {
   const t = new THREE.DataTexture(data, width, width, options.format ?? THREE.RGBAFormat, options.type ?? THREE.UnsignedByteType);
@@ -32,6 +34,7 @@ class Tile {
       surface: texture(result.surface, 512, { anisotropy }),
       albedo: texture(result.albedo, 512, { anisotropy, colorSpace: THREE.SRGBColorSpace }),
     };
+    this.step = coarsest(result.heights, n, result.size, STEPS);
     this.fade = 0;
     this.shown = -1;
     this.grow = 0;
@@ -56,6 +59,7 @@ export class Terrain {
     this.failed = new Map();
     this.fresh = [];
     this.frameNumber = 0;
+    this.geometries = {};
     this.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.shapes = { conifer: treeGeometry(true), broadleaf: treeGeometry(false) };
     shared.uTrees = { value: 3000 };
@@ -64,12 +68,17 @@ export class Terrain {
 
   setQuality(quality) {
     if (this.quality?.grid !== quality.grid) {
-      this.geometry?.dispose();
-      this.geometry = groundGeometry(GRID, GRID / quality.grid);
-      for (const tile of this.tiles.values()) if (tile.ground) tile.ground.geometry = this.geometry;
+      this.least = GRID / quality.grid;
+      for (const tile of this.tiles.values()) if (tile.ground) tile.ground.geometry = this.geometryFor(tile);
     }
     this.quality = quality;
     for (const tile of this.tiles.values()) for (const m of tile.things ?? []) if (m.userData.count) m.geometry.instanceCount = Math.round(m.userData.count * quality.trees);
+  }
+
+  /** Flat ground needs few triangles; its light comes from the normal map anyway. */
+  geometryFor(tile) {
+    const step = Math.max(this.least, tile.step);
+    return (this.geometries[step] ??= groundGeometry(GRID, step));
   }
 
   /** Starts over at a new place: forgets tiles and cancels downloads. */
@@ -101,7 +110,7 @@ export class Terrain {
     try {
       const { z, x, y } = node;
       const result = await this.pool.run({ type: 'node', z, x, y, lon: this.frame.lon, lat: this.frame.lat, grid: GRID, base: document.baseURI }, abort.signal);
-      if (!abort.signal.aborted) this.fresh.push(new Tile(node, result, this.anisotropy));
+      if (!abort.signal.aborted) this.fresh.push(new Tile(node, { ...result, size: this.frame.tileBox(z, x, y).size }, this.anisotropy));
     } catch {
       if (!abort.signal.aborted) this.failed.set(node.key, performance.now() + 8000);
     } finally {
@@ -128,6 +137,7 @@ export class Terrain {
       box3.max.set(box.x0 + box.size - eye.x, high - eye.y + 60, box.z0 + box.size - eye.z);
       return planes.intersectsBox(box3);
     };
+    this.isVisible = isVisible;
     const choice = selectTiles({
       frame: this.frame, eye, isVisible,
       pixelsPerRadian: this.quality.height / 2 / Math.tan((camera.fov * Math.PI) / 360),
@@ -212,7 +222,7 @@ export class Terrain {
       u.tParentAlbedo.value = tile.textures.albedo;
     }
     if (!tile.ground) {
-      tile.ground = new THREE.Mesh(this.geometry, groundMaterial(this.shared, u));
+      tile.ground = new THREE.Mesh(this.geometryFor(tile), groundMaterial(this.shared, u));
       tile.ground.frustumCulled = false;
       tile.ground.matrixAutoUpdate = false;
     }
@@ -236,6 +246,7 @@ export class Terrain {
       g.setAttribute('position', new THREE.BufferAttribute(tile.buildings.position, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(tile.buildings.normal, 3, true));
       g.setAttribute('data', new THREE.BufferAttribute(tile.buildings.data, 4));
+      g.setAttribute('color', new THREE.BufferAttribute(tile.buildings.color, 3, true));
       add(g, buildingMaterial(this.shared, u), depth.building());
     }
     for (const kind of ['conifer', 'broadleaf']) {
