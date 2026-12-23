@@ -147,6 +147,31 @@ if (import.meta.filename === path.resolve(process.argv[1] ?? '')) {
     console.log(name, index.length, 'sheets', (bytes / 1e6).toFixed(1), 'MB');
   }
   // What is there, for the page: only centres that have been made.
-  const made = Object.entries(cities).map(([name, { lon, lat }]) => ({ id: plain(name).replace(/ /g, '-'), name, lon, lat })).filter((c) => fs.existsSync(new URL(`../public/sciany/${c.id}/spis.json`, import.meta.url)));
+  const made = [];
+  for (const name of Object.keys(cities)) {
+    const id = plain(name).replace(/ /g, '-');
+    const folder = new URL(`../public/sciany/${id}/`, import.meta.url);
+    if (!fs.existsSync(new URL('spis.json', folder))) continue;
+    const { lon, lat, sheets } = JSON.parse(fs.readFileSync(new URL('spis.json', folder), 'utf8'));
+    const [x0, z0, x1, z1] = [Math.min(...sheets.map((q) => q.box[0])), Math.min(...sheets.map((q) => q.box[2])), Math.max(...sheets.map((q) => q.box[0] + q.box[3])), Math.max(...sheets.map((q) => q.box[2] + q.box[5]))];
+    const middle = new Frame(lon, lat).toLonLat((x0 + x1) / 2, (z0 + z1) / 2);
+    // The flight stays over the models, so that no guessed house stands in front.
+    const radius = Math.round(Math.min(420, Math.max(130, Math.min(x1 - x0, z1 - z0) * 0.42)) / 10) * 10;
+    made.push({ id, name, lon: +middle.lon.toFixed(5), lat: +middle.lat.toFixed(5), radius, tint: await tint(folder, sheets.length) });
+  }
   fs.writeFileSync(new URL('../src/data/facades.json', import.meta.url), `${JSON.stringify(made, null, 1)}\n`);
+}
+
+/** Some photos were taken under a blue sky and look violet in warm light: how much to weaken blue and green. */
+async function tint(folder, count) {
+  const sum = [0, 0, 0];
+  for (let i = 0; i < count; i++) {
+    const { data } = await sharp(fs.readFileSync(new URL(`${i}-0b.webp`, folder))).resize(48, 48, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (let k = 0; k < data.length; k += 3) { const light = data[k] + data[k + 1] + data[k + 2]; if (light > 120 && light < 700) for (let c = 0; c < 3; c++) sum[c] += data[k + c]; }
+  }
+  // Bytes are not linear light, hence the power.
+  const gain = (want, have, low, high) => +Math.min(high, Math.max(low, (want / have) ** 2.2)).toFixed(3);
+  const blue = gain(0.95, sum[2] / sum[1], 0.72, 1);
+  // Little red without much blue only means many trees.
+  return [blue < 0.97 ? gain(1, sum[0] / sum[1], 1, 1.12) : 1, 1, blue];
 }

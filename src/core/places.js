@@ -20,7 +20,7 @@ export const PLACES = [
 ];
 
 /** Centres with photographed walls, shown from close by. The list is made by narzedzia/sciany.js. */
-export const CENTRES = FACADES.map(({ id, name, lon, lat }) => ({ id: `centrum-${id}`, name, region: 'ściany ze zdjęć', lon, lat, radius: 420, clearance: 75, side: 125, after: 135 }));
+export const CENTRES = FACADES.map(({ id, name, lon, lat, radius }) => ({ id: `centrum-${id}`, name, region: 'ściany ze zdjęć', lon, lat, radius, clearance: radius < 250 ? 60 : 75, side: 125, after: 135 }));
 
 // Each mode has its own day of the year: the sun really stood there. `after` is minutes from sunrise,
 // `turn` moves the first view further from the sun, so that snow slopes are lit and not in shade.

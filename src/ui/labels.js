@@ -39,7 +39,7 @@ export class Labels {
    * `toScreen` turns a point of the frame into [x, y, distance] or null when it is behind the camera;
    * `height` and `sees` ask the terrain. Which names to show is decided twice a second, positions every frame.
    */
-  update(dt, { eye, toScreen, height, sees, width, height: screenHeight, ground }) {
+  update(dt, { eye, toScreen, height, sees, width, height: screenHeight, ground, title }) {
     this.box.hidden = !this.on;
     if (!this.on) return;
     this.clock -= dt;
@@ -54,6 +54,7 @@ export class Labels {
         const at = toScreen(item.x, item.y + 8, item.z);
         const half = 14 + item.name.length * 4;
         if (!at || at[0] < half || at[0] > width - half || at[1] < 90 || at[1] > screenHeight - 90) continue;
+        if (title && at[1] - 48 < title.bottom && at[0] - half < title.right) continue; // names stand above their point
         candidates.push({ item, at, half, score: item.weight - distance / (item.kind === 'street' ? 60 : 320) + (item.shown ? 9 : 0) });
       }
       candidates.sort((a, b) => b.score - a.score);

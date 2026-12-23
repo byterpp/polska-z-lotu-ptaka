@@ -33,12 +33,13 @@ in vec3 vRel;
 in vec3 vNormal;
 ${ATMOSPHERE}${LIGHT}${TERRAIN_MAPS}${NOISE}${CURVE}${SHADE}
 uniform sampler2D tPhoto;
+uniform vec3 uTint;
 void main() {
   vec3 n = normalize(vNormal);
   vec3 world = unbend(vRel) + uEye;
   vec3 c = texture(tPhoto, vUv).rgb;
   float gray = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(gray), c, 1.08) * 1.15;
+  c = mix(vec3(gray), c, 1.08) * uTint * 1.15;
   float cover = uSnow * smoothstep(0.55, 0.8, n.y + (noise2(world.xz * 0.5) - 0.5) * 0.25);
   c = mix(c, vec3(0.84, 0.88, 0.94), cover);
   vec3 sun = sunOn(vRel + n * 0.8, world + n * 0.8);
@@ -100,7 +101,7 @@ export class Facades {
     const at = frame.toLocal(list.lon, list.lat);
     const scale = frame.scale / new Frame(list.lon, list.lat).scale;
     this.sheets = list.sheets.map(({ box, parts }, i) => ({
-      i, parts, root, state: 'none', sharp: false, meshes: [], scale, at,
+      i, parts, root, state: 'none', sharp: false, meshes: [], scale, at, tint: city.tint ?? [1, 1, 1],
       low: [box[0] * scale + at.x, box[1], box[2] * scale + at.z], size: [box[3] * scale, box[4], box[5] * scale],
     }));
     const [x0, z0] = [Math.min(...this.sheets.map((s) => s.low[0])) - 10, Math.min(...this.sheets.map((s) => s.low[2])) - 10];
@@ -150,6 +151,7 @@ export class Facades {
       uLow: { value: new THREE.Vector3(box[0] * scale + s.at.x, box[1], box[2] * scale + s.at.z) },
       uSize: { value: new THREE.Vector3(box[3] * scale, box[4], box[5] * scale) },
       uShift: { value: new THREE.Vector3() },
+      uTint: { value: new THREE.Vector3(...s.tint) },
     };
     return parts.map((part, k) => {
       const g = new THREE.BufferGeometry();

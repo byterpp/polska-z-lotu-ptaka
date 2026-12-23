@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { START, altitudeAt, loopPoint, loopVelocity, planAltitudes, turnFor, viewHeading } from '../src/core/flight.js';
+import { START, altitudeAt, cruise, loopPoint, loopVelocity, planAltitudes, turnFor, viewHeading } from '../src/core/flight.js';
 import { Pilot, angleTo } from '../src/core/pilot.js';
 import { PLACES } from '../src/core/places.js';
 
@@ -85,4 +85,9 @@ test('flying by hand: steering, ground, and the way back to the loop', () => {
   for (let i = 0; i < 300; i++) pilot.update(1 / 60);
   const p = loopPoint(place, pilot.t, pilot.turn);
   assert.ok(Math.hypot(pilot.eye.x - p.x, pilot.eye.z - p.z) < 1e-6, 'back on the loop');
+});
+
+test('tight routes are flown slowly, wide ones as before', () => {
+  assert.ok(cruise({ radius: 130 }) < 18);
+  assert.equal(cruise({ radius: 2000 }), 46);
 });

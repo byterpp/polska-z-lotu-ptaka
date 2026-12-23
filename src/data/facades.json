@@ -1,20 +1,242 @@
 [
  {
+  "id": "torun",
+  "name": "Toruń",
+  "lon": 18.60497,
+  "lat": 53.01126,
+  "radius": 130,
+  "tint": [
+   1,
+   1,
+   0.732
+  ]
+ },
+ {
+  "id": "katowice",
+  "name": "Katowice",
+  "lon": 19.02467,
+  "lat": 50.26618,
+  "radius": 150,
+  "tint": [
+   1.009,
+   1,
+   0.81
+  ]
+ },
+ {
+  "id": "gliwice",
+  "name": "Gliwice",
+  "lon": 18.66642,
+  "lat": 50.29421,
+  "radius": 130,
+  "tint": [
+   1,
+   1,
+   0.759
+  ]
+ },
+ {
+  "id": "lodz",
+  "name": "Łódź",
+  "lon": 19.45545,
+  "lat": 51.77667,
+  "radius": 160,
+  "tint": [
+   1.076,
+   1,
+   0.72
+  ]
+ },
+ {
+  "id": "olsztyn",
+  "name": "Olsztyn",
+  "lon": 20.47397,
+  "lat": 53.77673,
+  "radius": 260,
+  "tint": [
+   1.104,
+   1,
+   0.875
+  ]
+ },
+ {
+  "id": "gdynia",
+  "name": "Gdynia",
+  "lon": 18.54849,
+  "lat": 54.51916,
+  "radius": 170,
+  "tint": [
+   1,
+   1,
+   0.992
+  ]
+ },
+ {
+  "id": "zory",
+  "name": "Żory",
+  "lon": 18.70005,
+  "lat": 50.04471,
+  "radius": 130,
+  "tint": [
+   1,
+   1,
+   0.972
+  ]
+ },
+ {
+  "id": "zielona-gora",
+  "name": "Zielona Góra",
+  "lon": 15.50576,
+  "lat": 51.93901,
+  "radius": 260,
+  "tint": [
+   1,
+   1,
+   0.994
+  ]
+ },
+ {
+  "id": "sanok",
+  "name": "Sanok",
+  "lon": 22.20792,
+  "lat": 49.56033,
+  "radius": 130,
+  "tint": [
+   1.088,
+   1,
+   0.856
+  ]
+ },
+ {
+  "id": "boleslawiec",
+  "name": "Bolesławiec",
+  "lon": 15.56615,
+  "lat": 51.26292,
+  "radius": 130,
+  "tint": [
+   1,
+   1,
+   0.835
+  ]
+ },
+ {
   "id": "krakow",
   "name": "Kraków",
-  "lon": 19.9373,
-  "lat": 50.0617
+  "lon": 19.93711,
+  "lat": 50.0615,
+  "radius": 350,
+  "tint": [
+   1.103,
+   1,
+   0.869
+  ]
+ },
+ {
+  "id": "kolobrzeg",
+  "name": "Kołobrzeg",
+  "lon": 15.57724,
+  "lat": 54.17584,
+  "radius": 260,
+  "tint": [
+   1.057,
+   1,
+   0.851
+  ]
+ },
+ {
+  "id": "sopot",
+  "name": "Sopot",
+  "lon": 18.56885,
+  "lat": 54.44597,
+  "radius": 130,
+  "tint": [
+   1,
+   1,
+   0.988
+  ]
+ },
+ {
+  "id": "krotoszyn",
+  "name": "Krotoszyn",
+  "lon": 17.43733,
+  "lat": 51.69755,
+  "radius": 130,
+  "tint": [
+   1.058,
+   1,
+   0.836
+  ]
  },
  {
   "id": "wroclaw",
   "name": "Wrocław",
-  "lon": 17.032,
-  "lat": 51.1098
+  "lon": 17.03193,
+  "lat": 51.10971,
+  "radius": 250,
+  "tint": [
+   1,
+   1,
+   0.836
+  ]
+ },
+ {
+  "id": "skawina",
+  "name": "Skawina",
+  "lon": 19.82749,
+  "lat": 49.97502,
+  "radius": 260,
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "id": "sieradz",
+  "name": "Sieradz",
+  "lon": 18.73816,
+  "lat": 51.59603,
+  "radius": 330,
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "id": "wieliczka",
+  "name": "Wieliczka",
+  "lon": 20.0643,
+  "lat": 49.98615,
+  "radius": 260,
+  "tint": [
+   1,
+   1,
+   1
+  ]
  },
  {
   "id": "malbork",
   "name": "Malbork",
-  "lon": 19.028,
-  "lat": 54.04
+  "lon": 19.02826,
+  "lat": 54.04013,
+  "radius": 420,
+  "tint": [
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "id": "zakopane",
+  "name": "Zakopane",
+  "lon": 19.95475,
+  "lat": 49.29365,
+  "radius": 340,
+  "tint": [
+   1,
+   1,
+   1
+  ]
  }
 ]

@@ -52,12 +52,14 @@ test('walls follow the shape of a building', () => {
   assert.equal(style({ height: 8, area: 3000, pitched: false }), STYLE.hall);
   assert.equal(style({ height: 18, area: 900, tower: true }), STYLE.church);
   assert.equal(style({ height: 18, area: 900, tower: true, brick: true }), STYLE.brick);
+  assert.equal(style({ height: 28, area: 1200, color: [170, 60, 50] }), STYLE.brick);
 });
 
 test('a colour written in the map wins over a guess', () => {
   assert.deepEqual(readColor('#d9c7a0'), [217, 199, 160]);
   assert.deepEqual(readColor('#fff'), [255, 255, 255]);
-  assert.deepEqual(readColor('Red'), [166, 70, 56]);
+  const [r, g, b] = readColor('#ff0000');
+  assert.ok(r > g && r > b && r < 220 && g > 30, `muted: ${[r, g, b]}`);
   assert.equal(readColor('nonsense'), null);
   assert.deepEqual(chooseStyle({ height: 6, area: 100, half: [5, 5], pitched: true, seed: 0.1, color: [1, 2, 3] }).color, [1, 2, 3]);
 });

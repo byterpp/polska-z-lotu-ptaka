@@ -76,4 +76,4 @@ export function altitudeAt(path, t) {
 }
 
 /** Cruising speed in metres per second: slower over a town than over a mountain range. */
-export const cruise = (place) => 24 + place.radius * 0.011;
+export const cruise = (place) => Math.min(24 + place.radius * 0.011, 8 + place.radius * 0.075); // slower on tight routes

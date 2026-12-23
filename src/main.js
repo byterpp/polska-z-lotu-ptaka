@@ -306,6 +306,7 @@ const RAD = Math.PI / 180;
 const compass = ['północ', 'północny wschód', 'wschód', 'południowy wschód', 'południe', 'południowy zachód', 'zachód', 'północny zachód'];
 let last = performance.now();
 let shown = 0;
+let titleBox = null; // where the name of the place is written
 
 function step(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -322,11 +323,12 @@ function step(now) {
     view.render(dt);
     const [w, h] = [canvas.clientWidth, canvas.clientHeight];
     labels.update(dt, {
-      eye: view.eye, width: w, height: h, ground: (x, z) => view.region.height(x, z), sees: (a, b) => view.region.sees(a, b),
+      eye: view.eye, width: w, height: h, title: titleBox, ground: (x, z) => view.region.height(x, z), sees: (a, b) => view.region.sees(a, b),
       toScreen: (x, y, z) => { const p = view.project(x, y, z); return p && [(p.x * 0.5 + 0.5) * w, (0.5 - p.y * 0.5) * h]; },
     });
     if (now - shown > 250) {
       shown = now;
+      titleBox = $('where').getBoundingClientRect();
       const share = view.terrain.progress;
       progress(share > 0.97 ? 1 : 0.15 + share * 0.8);
       const direction = compass[Math.round((((heading % 360) + 360) % 360) / 45) % 8];

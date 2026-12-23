@@ -12,7 +12,7 @@ There is no game engine and no map library, only three.js as a thin layer over W
 
 ## What you can do
 
-- **Choose a place:** ready flights, the centres of @@ cities with photographed walls, any address ("Opole, Rynek 1"), a search over 4,700 towns, peaks, lakes and castles, or a point on the map.
+- **Choose a place:** ready flights, the centres of 20 cities with photographed walls, any address ("Opole, Rynek 1"), a search over 4,700 towns, peaks, lakes and castles, or a point on the map.
 - **Recognise it:** from close by you see the names of streets, churches and offices.
 - **Change the morning:** a June sunrise, an October mist lying in the valleys, or January snow. The slider moves the time from half an hour before sunrise to five hours after it.
 - **Take the controls:** steer with the mouse, arrow keys or a finger, then return to the route.
@@ -20,6 +20,7 @@ There is no game engine and no map library, only three.js as a thin layer over W
 
 Space pauses, dragging looks around, the wheel changes the height, `H` hides everything but the view.
 
+![The market square of Wrocław with photographed walls](docs/wroclaw.jpg)
 ![Kazimierz Dolny on the Vistula in October mist](docs/mgla.jpg)
 ![Above Morskie Oko in January](docs/snieg.jpg)
 
@@ -34,28 +35,28 @@ Space pauses, dragging looks around, the wheel changes the height, `H` hides eve
 | Mist | Ray marched at half resolution and accumulated over frames. It lies on a smoothed surface of valley floors, so it fills valleys and leaves peaks above it |
 | Trees | Planted where the map has a forest and where the photo shows a crown, coloured from the photo |
 | Buildings | Map outlines, with heights, roof shapes and towers from the national survey of 13.4 million buildings, packed into 105 MB. Kraków, Kazimierz Dolny, Opole and Namysłów have full models with real roofs |
-| Walls | From photos in the centres of @@ cities: the national 3D mesh slimmed to a fifth of its triangles, with sharp textures only near the camera. Elsewhere a shader draws walls that suit the kind of building: a block of flats, a tenement, a house, a hall, a church |
+| Walls | From photos in the centres of 20 cities: the national 3D mesh slimmed to a fifth of its triangles, with sharp textures only near the camera. Elsewhere a shader draws walls that suit the kind of building: a block of flats, a tenement, a house, a hall, a church |
 | Loading | Workers decode heights, compute normals and build meshes, so the flight does not stutter |
 
-**Measured** on an RTX 4070 SUPER at 1920 × 1080: at high quality 5.1 ms a frame over Opole (3.7 million triangles) and 5.6 ms over the market square of Kraków with photographed walls, 2.1 ms at low quality. Flat ground gets a sparser grid, mountains the full one. Quality adjusts itself. A first view downloads 40 to 60 MB, up to 120 MB in a photographed centre, more as you fly on.
+**Measured** on an RTX 4070 SUPER at 1920 × 1080: at high quality 5.1 ms a frame over Opole (3.7 million triangles) and 5.6 ms over the market square of Kraków with photographed walls, 2.1 ms at low quality. Flat ground gets a sparser grid, mountains the full one. Quality adjusts itself. A first view downloads 40 to 65 MB, up to 120 MB in a photographed centre, more as you fly on.
 
 ![Malbork castle over the Nogat](docs/malbork.jpg)
 
-**Simplifications:** trees are planted by rule, not surveyed one by one. Photos of walls do not exist for the whole country: the state has not published them for the centres of Warsaw, Poznań, Opole, Namysłów and Boguszów-Gorce, among others. There the dimensions and roofs are real and the look of the walls is chosen by the kind of building. Buildings newer than the survey have guessed heights. Beyond the border aerial photos are missing (except along Czechia), so the ground there is less sharp. The tower of Malbork castle and the spires of Opole cathedral were placed by hand.
+**Simplifications:** trees are planted by rule, not surveyed one by one. Photos of walls do not exist for the whole country: the state has not published them for the centres of Warsaw, Poznań, Opole, Namysłów and Boguszów-Gorce, among others. There the dimensions and roofs are real and the look of the walls is chosen by the kind of building. Buildings newer than the survey have guessed heights. Beyond the border aerial photos are missing (except along Czechia), so the ground there is less sharp. The spires of Opole cathedral were placed by hand.
 
 ## Run it
 
 ```
 npm install
 npm run dev            # development server
-npm test               # 76 tests of the logic
+npm test               # 77 tests of the logic
 npm run test:browser   # the real page in Chrome with an invented landscape, needs Chrome
 npm run build
 ```
 
 The browser test compares shadows from the graphics card with a slow calculation on the processor. Scripts in `narzedzia/` rebuild the map of Poland, the list of places, the building survey and the city models.
 
-The building survey and the photographed walls (about %% MB together) are not on the `main` branch. To have them locally, copy the folders `wysokosci/` and `sciany/` from the `gh-pages` branch to `public/`. The page works without them too, with simpler buildings.
+The building survey and the photographed walls (about 500 MB together) are not on the `main` branch. To have them locally, copy the folders `wysokosci/` and `sciany/` from the `gh-pages` branch to `public/`. The page works without them too, with simpler buildings.
 
 ## Data
 

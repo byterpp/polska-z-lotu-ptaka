@@ -12,7 +12,7 @@ Bez silnika gier i bez biblioteki map. Jest tylko three.js jako cienka warstwa n
 
 ## Co można robić
 
-- **Wybrać miejsce:** gotowe loty, centra @@ miast ze ścianami ze zdjęć, dowolny adres („Opole, Rynek 1”), wyszukiwarka 4700 miejscowości, szczytów, jezior i zamków albo punkt na mapie.
+- **Wybrać miejsce:** gotowe loty, centra 20 miast ze ścianami ze zdjęć, dowolny adres („Opole, Rynek 1”), wyszukiwarka 4700 miejscowości, szczytów, jezior i zamków albo punkt na mapie.
 - **Rozpoznać okolicę:** z bliska widać nazwy ulic, kościołów i urzędów.
 - **Zmienić poranek:** czerwcowy wschód, październikowa mgła w dolinach albo styczniowy śnieg. Suwak przesuwa czas od pół godziny przed wschodem do pięciu godzin po nim.
 - **Przejąć stery:** myszką, strzałkami albo palcem, a potem wrócić na trasę.
@@ -20,6 +20,7 @@ Bez silnika gier i bez biblioteki map. Jest tylko three.js jako cienka warstwa n
 
 Spacja zatrzymuje lot, przeciąganie pozwala się rozejrzeć, kółko zmienia wysokość, `H` chowa wszystko poza widokiem.
 
+![Rynek we Wrocławiu ze ścianami ze zdjęć](docs/wroclaw.jpg)
 ![Kazimierz Dolny w październikowej mgle](docs/mgla.jpg)
 ![Nad Morskim Okiem w styczniu](docs/snieg.jpg)
 
@@ -34,28 +35,28 @@ Spacja zatrzymuje lot, przeciąganie pozwala się rozejrzeć, kółko zmienia wy
 | Mgła | Śledzenie promieni w połowie rozdzielczości, zbierane z kolejnych klatek. Leży na wygładzonej powierzchni den dolin, więc wypełnia doliny, a szczyty zostawia nad sobą |
 | Drzewa | Sadzone tam, gdzie mapa ma las i gdzie zdjęcie pokazuje koronę, w kolorze ze zdjęcia |
 | Budynki | Obrysy z mapy, a wysokość, kształt dachu i wieże z państwowego pomiaru 13,4 mln budynków, spakowanego do 105 MB. Kraków, Kazimierz Dolny, Opole i Namysłów mają pełne modele z prawdziwymi dachami |
-| Ściany | W centrach @@ miast ze zdjęć: państwowa siatka 3D po odchudzeniu do jednej piątej trójkątów, z ostrymi teksturami tylko blisko kamery. Wszędzie indziej shader rysuje ściany pasujące do rodzaju budynku: blok, kamienicę, dom, halę, kościół |
+| Ściany | W centrach 20 miast ze zdjęć: państwowa siatka 3D po odchudzeniu do jednej piątej trójkątów, z ostrymi teksturami tylko blisko kamery. Wszędzie indziej shader rysuje ściany pasujące do rodzaju budynku: blok, kamienicę, dom, halę, kościół |
 | Wczytywanie | Wysokości, normalne i siatki powstają w osobnych wątkach, więc lot się nie zacina |
 
-**Zmierzone** na RTX 4070 SUPER w 1920 × 1080: w wysokiej jakości 5,1 ms na klatkę nad Opolem (3,7 mln trójkątów) i 5,6 ms nad krakowskim Rynkiem ze ścianami ze zdjęć, w niskiej 2,1 ms. Płaski grunt dostaje rzadszą siatkę, góry pełną. Jakość dobiera się sama. Pierwszy widok to 40 do 60 MB pobierania, w centrum ze zdjęciami do 120 MB, dalszy lot więcej.
+**Zmierzone** na RTX 4070 SUPER w 1920 × 1080: w wysokiej jakości 5,1 ms na klatkę nad Opolem (3,7 mln trójkątów) i 5,6 ms nad krakowskim Rynkiem ze ścianami ze zdjęć, w niskiej 2,1 ms. Płaski grunt dostaje rzadszą siatkę, góry pełną. Jakość dobiera się sama. Pierwszy widok to 40 do 65 MB pobierania, w centrum ze zdjęciami do 120 MB, dalszy lot więcej.
 
 ![Zamek w Malborku nad Nogatem](docs/malbork.jpg)
 
-**Uproszczenia:** drzewa są sadzone według reguły, a nie zmierzone pojedynczo. Zdjęć ścian nie ma dla całego kraju: państwo nie opublikowało ich między innymi dla centrów Warszawy, Poznania, Opola, Namysłowa i Boguszowa-Gorców. Tam wymiary i dachy są prawdziwe, a wygląd ścian dobrany do rodzaju budynku. Budynki nowsze niż pomiar mają zgadywaną wysokość. Za granicą brakuje zdjęć lotniczych (poza pasem Czech), więc teren jest tam mniej ostry. Wieża zamku w Malborku i iglice katedry w Opolu są postawione ręcznie.
+**Uproszczenia:** drzewa są sadzone według reguły, a nie zmierzone pojedynczo. Zdjęć ścian nie ma dla całego kraju: państwo nie opublikowało ich między innymi dla centrów Warszawy, Poznania, Opola, Namysłowa i Boguszowa-Gorców. Tam wymiary i dachy są prawdziwe, a wygląd ścian dobrany do rodzaju budynku. Budynki nowsze niż pomiar mają zgadywaną wysokość. Za granicą brakuje zdjęć lotniczych (poza pasem Czech), więc teren jest tam mniej ostry. Iglice katedry w Opolu są postawione ręcznie.
 
 ## Uruchomienie
 
 ```
 npm install
 npm run dev            # serwer deweloperski
-npm test               # 76 testów logiki
+npm test               # 77 testów logiki
 npm run test:browser   # prawdziwa strona w Chrome ze zmyślonym terenem, wymaga Chrome
 npm run build
 ```
 
 Test w przeglądarce porównuje cienie z karty graficznej z powolnym obliczeniem na procesorze. Skrypty w `narzedzia/` odtwarzają mapę Polski, spis miejsc, pomiar budynków i modele miast.
 
-Pomiar budynków i ściany ze zdjęć (razem ok. %% MB) nie są w gałęzi `main`. Żeby mieć je u siebie, skopiuj foldery `wysokosci/` i `sciany/` z gałęzi `gh-pages` do `public/`. Bez nich strona też działa, tylko z prostszymi budynkami.
+Pomiar budynków i ściany ze zdjęć (razem ok. 500 MB) nie są w gałęzi `main`. Żeby mieć je u siebie, skopiuj foldery `wysokosci/` i `sciany/` z gałęzi `gh-pages` do `public/`. Bez nich strona też działa, tylko z prostszymi budynkami.
 
 ## Dane
 
