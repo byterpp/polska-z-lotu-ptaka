@@ -1,0 +1,58 @@
+// Shadow map for trees and buildings in the area ahead of the camera. Hills have their own (shadows.js).
+import * as THREE from 'three';
+
+const REACH = 2200; // how far towards the sun something can stand and still cast a shadow here
+
+export class ObjectShadows {
+  constructor(shared, size = 2048) {
+    this.target = new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    this.target.depthTexture = new THREE.DepthTexture(size, size, THREE.FloatType);
+    this.size = size;
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, REACH * 2);
+    this.camera.matrixAutoUpdate = false;
+    this.scene = new THREE.Scene();
+    this.matrix = { value: new THREE.Matrix4() };
+    this.on = { value: 0 };
+    Object.assign(shared, { tObjects: { value: this.target.depthTexture }, uObjectsMatrix: this.matrix, uObjectsOn: this.on });
+  }
+
+  /** `focus` is the middle of the lit area in the local frame, `width` its side in metres. */
+  update(renderer, things, eye, focus, sun, width) {
+    this.on.value = things.length && sun.y > 0.004 ? 1 : 0;
+    if (!this.on.value) return;
+    const back = new THREE.Vector3(sun.x, sun.y, sun.z);
+    const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
+    const up = back.clone().cross(right);
+    // Whole texels only, otherwise shadows crawl as the camera moves.
+    const texel = width / this.size;
+    const snap = (axis) => { const v = focus.dot(axis); return Math.round(v / texel) * texel - v; };
+    const centre = focus.clone().addScaledVector(right, snap(right)).addScaledVector(up, snap(up)).sub(eye);
+    const c = this.camera;
+    c.left = c.bottom = -width / 2;
+    c.right = c.top = width / 2;
+    c.updateProjectionMatrix();
+    c.matrix.makeBasis(right, up, back).setPosition(centre.addScaledVector(back, REACH));
+    c.updateMatrixWorld(true);
+    this.matrix.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+
+    const flat = Math.hypot(sun.x, sun.z);
+    const toSun = Math.min(REACH, 60 / Math.max(sun.y / flat, 0.02));
+    this.scene.clear();
+    const used = [];
+    for (const { mesh, box } of things) {
+      const half = box.size / 2;
+      const x = box.x0 + half - focus.x;
+      const z = box.z0 + half - focus.z;
+      // Distance from the strip between the lit area and where its shadows come from.
+      const along = Math.min(toSun, Math.max(0, (x * sun.x + z * sun.z) / flat));
+      if (Math.hypot(x - (sun.x / flat) * along, z - (sun.z / flat) * along) > width * 0.71 + half * 1.42) continue;
+      mesh.material = mesh.userData.depth;
+      used.push([mesh, mesh.parent]);
+    }
+    for (const [mesh] of used) this.scene.add(mesh);
+    renderer.setRenderTarget(this.target);
+    renderer.clear();
+    renderer.render(this.scene, c);
+    for (const [mesh, parent] of used) { mesh.material = mesh.userData.material; parent?.add(mesh); }
+  }
+}

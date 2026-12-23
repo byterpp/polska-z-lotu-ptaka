@@ -1,0 +1,278 @@
+// The ground under the flight: asks for tiles, keeps them in memory, and turns the chosen ones into meshes.
+import * as THREE from 'three';
+import { selectTiles, nodeKey, parentOf } from '../core/quadtree.js';
+import { groundGeometry, groundMaterial, buildingMaterial, treeMaterial, treeGeometry, depthMaterials } from './surface.js';
+
+const FADE = 0.7; // seconds
+const GRID = 128; // quads along a side of every tile; lower quality draws every second one
+
+function texture(data, width, options) {
+  const t = new THREE.DataTexture(data, width, width, options.format ?? THREE.RGBAFormat, options.type ?? THREE.UnsignedByteType);
+  t.colorSpace = options.colorSpace ?? THREE.NoColorSpace;
+  t.magFilter = options.nearest ? THREE.NearestFilter : THREE.LinearFilter;
+  t.minFilter = options.nearest ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = !options.nearest;
+  t.anisotropy = options.nearest ? 1 : options.anisotropy;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** One loaded tile: textures now, meshes when first needed. */
+class Tile {
+  constructor(node, result, anisotropy) {
+    Object.assign(this, node);
+    this.low = result.low;
+    this.high = result.high;
+    this.heights = result.heights;
+    this.trees = result.trees;
+    this.buildings = result.buildings;
+    const n = Math.sqrt(result.heights.length);
+    this.textures = {
+      height: texture(result.heights, n, { format: THREE.RedFormat, type: THREE.FloatType, nearest: true }),
+      surface: texture(result.surface, 512, { anisotropy }),
+      albedo: texture(result.albedo, 512, { anisotropy, colorSpace: THREE.SRGBColorSpace }),
+    };
+    this.fade = 0;
+    this.shown = -1;
+    this.grow = 0;
+    this.lastUsed = 0;
+  }
+
+  dispose() {
+    Object.values(this.textures).forEach((t) => t.dispose());
+    this.ground?.material.dispose();
+    for (const m of this.things ?? []) { m.geometry.dispose(); m.material.dispose(); m.userData.depth?.dispose(); }
+  }
+}
+
+export class Terrain {
+  constructor({ renderer, shared, pool, scene, quality }) {
+    this.renderer = renderer;
+    this.shared = shared;
+    this.pool = pool;
+    this.scene = scene;
+    this.tiles = new Map();
+    this.loading = new Map();
+    this.failed = new Map();
+    this.fresh = [];
+    this.frameNumber = 0;
+    this.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    this.shapes = { conifer: treeGeometry(true), broadleaf: treeGeometry(false) };
+    shared.uTrees = { value: 3000 };
+    this.setQuality(quality);
+  }
+
+  setQuality(quality) {
+    if (this.quality?.grid !== quality.grid) {
+      this.geometry?.dispose();
+      this.geometry = groundGeometry(GRID, GRID / quality.grid);
+      for (const tile of this.tiles.values()) if (tile.ground) tile.ground.geometry = this.geometry;
+    }
+    this.quality = quality;
+    for (const tile of this.tiles.values()) for (const m of tile.things ?? []) if (m.userData.count) m.geometry.instanceCount = Math.round(m.userData.count * quality.trees);
+  }
+
+  /** Starts over at a new place: forgets tiles and cancels downloads. */
+  open(frame) {
+    this.frame = frame;
+    this.clear();
+  }
+
+  clear() {
+    for (const { abort } of this.loading.values()) abort.abort(new Error('cancelled'));
+    this.loading.clear();
+    this.failed.clear();
+    for (const tile of [...this.tiles.values(), ...this.fresh]) tile.dispose();
+    this.tiles.clear();
+    this.fresh = [];
+    this.scene.clear();
+  }
+
+  /** Share of what the current view needs that is already here, 0..1. */
+  get progress() {
+    const missing = this.missing ?? 1;
+    const have = this.drawn?.length ?? 0;
+    return have ? have / (have + missing) : 0;
+  }
+
+  async load(node) {
+    const abort = new AbortController();
+    this.loading.set(node.key, { abort });
+    try {
+      const { z, x, y } = node;
+      const result = await this.pool.run({ type: 'node', z, x, y, lon: this.frame.lon, lat: this.frame.lat, grid: GRID, base: document.baseURI }, abort.signal);
+      if (!abort.signal.aborted) this.fresh.push(new Tile(node, result, this.anisotropy));
+    } catch {
+      if (!abort.signal.aborted) this.failed.set(node.key, performance.now() + 8000);
+    } finally {
+      if (this.loading.get(node.key)?.abort === abort) this.loading.delete(node.key);
+    }
+  }
+
+  /** Sends at most two tiles a frame to the GPU, so loading never makes the flight stutter. */
+  upload() {
+    for (const tile of this.fresh.splice(0, this.tiles.size < 12 ? 6 : 2)) {
+      Object.values(tile.textures).forEach((t) => this.renderer.initTexture(t));
+      this.tiles.set(tile.key, tile);
+    }
+  }
+
+  update(camera, eye, dt) {
+    this.frameNumber++;
+    this.upload();
+    const now = performance.now();
+    const planes = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const box3 = new THREE.Box3();
+    const isVisible = (box, low, high) => {
+      box3.min.set(box.x0 - eye.x, low - eye.y - 250, box.z0 - eye.z);
+      box3.max.set(box.x0 + box.size - eye.x, high - eye.y + 60, box.z0 + box.size - eye.z);
+      return planes.intersectsBox(box3);
+    };
+    const choice = selectTiles({
+      frame: this.frame, eye, isVisible,
+      pixelsPerRadian: this.quality.height / 2 / Math.tan((camera.fov * Math.PI) / 360),
+      tilePixels: this.quality.tilePixels, maxZoom: this.quality.maxZoom,
+      isReady: (key) => this.tiles.has(key),
+      heights: (n) => {
+        for (let q = n; q.z >= 8; q = parentOf(q)) {
+          const t = this.tiles.get(nodeKey(q.z, q.x, q.y));
+          if (t) return [t.low, t.high];
+        }
+        return null;
+      },
+    });
+    const waiting = new Set(this.fresh.map((t) => t.key));
+    const want = choice.want.filter((n) => !waiting.has(n.key));
+    this.missing = want.filter((n) => n.priority > this.quality.tilePixels * 0.4).length;
+    this.request(want, now);
+    this.show(choice.draw, eye, dt);
+    this.evict(choice.used);
+  }
+
+  request(want, now) {
+    const wanted = new Set(want.map((n) => n.key));
+    for (const [key, { abort }] of this.loading) if (!wanted.has(key)) abort.abort(new Error('cancelled'));
+    for (const node of want) {
+      if (this.loading.size >= this.quality.downloads) break;
+      if (this.loading.has(node.key) || (this.failed.get(node.key) ?? 0) > now) continue;
+      this.load(node);
+    }
+  }
+
+  show(draw, eye, dt) {
+    const frame = this.frameNumber;
+    this.drawn = draw;
+    this.scene.clear();
+    const growing = new Set();
+    for (const node of draw) {
+      const tile = this.tiles.get(node.key);
+      const parentNode = parentOf(tile);
+      const parent = this.tiles.get(nodeKey(parentNode.z, parentNode.x, parentNode.y));
+      // Blend from the parent when it was on screen a moment ago.
+      if (tile.shown !== frame - 1) tile.fade = parent && parent.shown >= frame - 2 ? 0 : tile.fade || (parent ? 0.001 : 1);
+      tile.shown = frame;
+      tile.fade = parent ? Math.min(1, tile.fade + dt / FADE) : 1;
+      this.placeGround(tile, parent, eye);
+      // Buildings and trees exist for zoom 14 to 16; deeper tiles use those of their ancestor.
+      let owner = tile;
+      while (owner && owner.z > 16) { const p = parentOf(owner); owner = this.tiles.get(nodeKey(p.z, p.x, p.y)); }
+      if (owner && owner.z >= 14 && (owner.trees || owner.buildings)) growing.add(owner);
+    }
+    this.things = [];
+    for (const tile of this.tiles.values()) {
+      if (!tile.trees && !tile.buildings) continue;
+      const on = growing.has(tile);
+      tile.grow = Math.min(1, Math.max(0, tile.grow + (on ? dt : -dt) / FADE));
+      if (tile.grow > 0) this.placeThings(tile, eye, on);
+    }
+  }
+
+  uniforms(tile) {
+    const inParent = new THREE.Vector3((tile.x & 1) * 0.5, (tile.y & 1) * 0.5, 0.5);
+    tile.uniforms ??= {
+      uTile: { value: new THREE.Vector4() }, uGrow: { value: 0 }, uFade: { value: 1 }, uInParent: { value: inParent },
+      tHeight: { value: tile.textures.height }, tSurface: { value: tile.textures.surface }, tAlbedo: { value: tile.textures.albedo },
+      tParentHeight: { value: tile.textures.height }, tParentSurface: { value: tile.textures.surface }, tParentAlbedo: { value: tile.textures.albedo },
+    };
+    return tile.uniforms;
+  }
+
+  placeGround(tile, parent, eye) {
+    const u = this.uniforms(tile);
+    const box = this.frame.tileBox(tile.z, tile.x, tile.y);
+    u.uTile.value.set(box.x0 - eye.x, box.z0 - eye.z, box.size, GRID);
+    u.uFade.value = tile.fade * tile.fade * (3 - 2 * tile.fade);
+    if (parent && tile.fade < 1) {
+      u.tParentHeight.value = parent.textures.height;
+      u.tParentSurface.value = parent.textures.surface;
+      u.tParentAlbedo.value = parent.textures.albedo;
+    } else if (tile.fade >= 1) {
+      u.tParentHeight.value = tile.textures.height;
+      u.tParentSurface.value = tile.textures.surface;
+      u.tParentAlbedo.value = tile.textures.albedo;
+    }
+    if (!tile.ground) {
+      tile.ground = new THREE.Mesh(this.geometry, groundMaterial(this.shared, u));
+      tile.ground.frustumCulled = false;
+      tile.ground.matrixAutoUpdate = false;
+    }
+    this.scene.add(tile.ground);
+  }
+
+  makeThings(tile) {
+    const u = this.uniforms(tile);
+    const range = { value: tile.z === 16 ? 2600 : 4200 };
+    tile.things = [];
+    const depth = depthMaterials(this.shared, { ...u, uTreeRange: range });
+    const add = (geometry, material, depthMaterial, count) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.frustumCulled = false;
+      mesh.matrixAutoUpdate = false;
+      mesh.userData = { depth: depthMaterial, count, material };
+      tile.things.push(mesh);
+    };
+    if (tile.buildings) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(tile.buildings.position, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(tile.buildings.normal, 3, true));
+      g.setAttribute('data', new THREE.BufferAttribute(tile.buildings.data, 4));
+      add(g, buildingMaterial(this.shared, u), depth.building());
+    }
+    for (const kind of ['conifer', 'broadleaf']) {
+      const trees = tile.trees?.[kind];
+      if (!trees) continue;
+      const g = new THREE.InstancedBufferGeometry();
+      g.setAttribute('position', this.shapes[kind].attributes.position);
+      g.setAttribute('normal', this.shapes[kind].attributes.normal);
+      g.setAttribute('place', new THREE.InstancedBufferAttribute(trees.place, 4));
+      g.setAttribute('look', new THREE.InstancedBufferAttribute(trees.look, 4, true));
+      const count = trees.place.length / 4;
+      g.instanceCount = Math.round(count * this.quality.trees);
+      add(g, treeMaterial(this.shared, { ...u, uTreeRange: range }, kind === 'conifer'), depth.tree(), count);
+    }
+  }
+
+  placeThings(tile, eye, on) {
+    const u = this.uniforms(tile);
+    if (!tile.things) this.makeThings(tile);
+    const box = this.frame.tileBox(tile.z, tile.x, tile.y);
+    u.uTile.value.set(box.x0 - eye.x, box.z0 - eye.z, box.size, GRID);
+    u.uGrow.value = tile.grow;
+    for (const mesh of tile.things) {
+      if (!mesh.userData.count && !on) continue; // buildings switch at once, trees grow and shrink
+      this.scene.add(mesh);
+      this.things.push({ mesh, tile, box });
+    }
+  }
+
+  evict(used) {
+    const frame = this.frameNumber;
+    for (const key of used) { const t = this.tiles.get(key); if (t) t.lastUsed = frame; }
+    if (this.tiles.size <= this.quality.memory) return;
+    const old = [...this.tiles.values()].filter((t) => t.lastUsed < frame - 60 && t.grow === 0).sort((a, b) => a.lastUsed - b.lastUsed);
+    for (const tile of old.slice(0, this.tiles.size - this.quality.memory)) {
+      tile.dispose();
+      this.tiles.delete(tile.key);
+    }
+  }
+}

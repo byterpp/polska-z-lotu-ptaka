@@ -1,0 +1,32 @@
+{
+  "name": "polska-z-lotu-ptaka",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Fly over real lidar terrain of Poland in the browser: at sunrise, above the mist or in snow",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node tests/browser/run.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@mapbox/vector-tile": "^3.0.0",
+    "earcut": "^3.3.0",
+    "pbf": "^5.2.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.5"
+  },
+  "homepage": "https://byterpp.github.io/polska-z-lotu-ptaka/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/byterpp/polska-z-lotu-ptaka.git"
+  }
+}
