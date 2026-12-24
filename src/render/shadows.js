@@ -68,13 +68,13 @@ void main() {
 
 const FLOAT = { type: THREE.FloatType, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
 
-/** Shadow of one square height map. */
+/** Shadow of one square height map. The finished one is shown from pair[0] while the next is made in the other two. */
 export class ShadowMap {
   constructor(region, outer) {
     const n = region.n;
     this.region = region;
     this.outer = outer;
-    this.pair = [target(n, n, FLOAT), target(n, n, FLOAT)];
+    this.pair = [target(n, n, FLOAT), target(n, n, FLOAT), target(n, n, FLOAT)];
     this.open = target(Math.min(1024, n), Math.min(1024, n), { type: THREE.UnsignedByteType, format: THREE.RedFormat });
     const common = () => ({ tSource: { value: null }, uCount: { value: n }, uStep: { value: new THREE.Vector2() }, uDrop: { value: 0 }, uReach: { value: 0 } });
     this.start = new Pass(START, common());
@@ -84,13 +84,20 @@ export class ShadowMap {
 
   get texture() { return this.pair[0].texture; }
 
+  /** Puts the shadow just finished on show. */
+  swap() { [this.pair[0], this.pair[1]] = [this.pair[1], this.pair[0]]; }
+
   makeOpenness(renderer) {
     this.openPass.uniforms.tSource.value = this.region.texture;
     this.openPass.render(renderer, this.open);
   }
 
-  /** Recomputes the shadow for a direction to the sun (unit vector). */
-  update(renderer, sun) {
+  /**
+   * Makes the shadow for a direction to the sun (unit vector), one pass at a time, so that the work can be
+   * spread over frames; yields the texels drawn. The result waits in pair[1] for swap().
+   * The outer map has to be finished for the same sun, and not yet swapped.
+   */
+  *compute(renderer, sun) {
     const flat = Math.hypot(sun.x, sun.z) || 1;
     // A sun below the horizon still lights high ridges through sunlight(); its rays are taken as level.
     const tan = Math.max(sun.y, 0.0005) / flat;
@@ -102,17 +109,19 @@ export class ShadowMap {
       pass.uniforms.tSource.value = source;
     };
     set(this.start, 1, this.region.texture);
-    this.start.render(renderer, this.pair[0]);
+    this.start.render(renderer, this.pair[1]);
+    yield n * n;
     if (this.outer) {
       const from = this.region;
       const to = this.outer.region;
-      this.double.uniforms.tOuter.value = this.outer.texture;
+      this.double.uniforms.tOuter.value = this.outer.pair[1].texture;
       this.double.uniforms.uOuterFrom.value.set(from.texel / to.texel, (from.x0 - to.x0) / to.texel, (from.z0 - to.z0) / to.texel, to.n);
     }
     for (let k = 0; k < shadowPasses(n); k++) {
-      set(this.double, 2 ** k, this.pair[0].texture);
-      this.double.render(renderer, this.pair[1]);
-      this.pair.reverse();
+      set(this.double, 2 ** k, this.pair[1].texture);
+      this.double.render(renderer, this.pair[2]);
+      [this.pair[1], this.pair[2]] = [this.pair[2], this.pair[1]];
+      yield n * n;
     }
   }
 

@@ -154,10 +154,17 @@ export class Atmosphere {
       [new Pass(AMBIENT, { uHaze, tTransmittance, tMulti, tSky, uSun, uEyeKm: this.eyeKm, uBounce: this.bounce, tAmbient: { value: null } }), this.light],
     ];
     this.haze = null;
+    this.sun = shared.uSun.value;
+    this.made = null; // what the last two tables were made for
   }
 
   update(renderer, eyeHeight, haze) {
-    this.eyeKm.value = Math.max(0.005, eyeHeight / 1000);
+    const now = [eyeHeight / 1000, this.sun.y, this.bounce.value];
+    // A few metres of height or a hundredth of the sun's width cannot be seen; the tables lie around the sun, so its direction does not matter.
+    const same = this.haze === haze && this.made && Math.abs(now[0] - this.made[0]) < 0.004 && Math.abs(now[1] - this.made[1]) < 5e-5 && Math.abs(now[2] - this.made[2]) < 0.002;
+    if (same) return;
+    this.made = now;
+    this.eyeKm.value = Math.max(0.005, now[0]);
     // The first two tables depend on the air alone.
     const from = this.haze === haze ? 2 : 0;
     this.haze = haze;

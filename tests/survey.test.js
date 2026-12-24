@@ -50,7 +50,9 @@ test('walls follow the shape of a building', () => {
   assert.equal(style({ height: 15, half: [40, 6], area: 480, pitched: false }), STYLE.panel);
   assert.equal(style({ height: 13, area: 300 }), STYLE.tenement);
   assert.equal(style({ height: 8, area: 3000, pitched: false }), STYLE.hall);
-  assert.equal(style({ height: 18, area: 900, tower: true }), STYLE.church);
+  assert.equal(style({ height: 24, area: 2600, half: [32, 20] }), STYLE.public);
+  assert.equal(style({ height: 20, area: 1500, half: [25, 15], pitched: false }), STYLE.office);
+  assert.equal(style({ height: 18, area: 900, tower: true, around: 0.9 }), STYLE.church);
   assert.equal(style({ height: 18, area: 900, tower: true, brick: true }), STYLE.brick);
   assert.equal(style({ height: 28, area: 1200, color: [170, 60, 50] }), STYLE.brick);
 });
@@ -61,7 +63,8 @@ test('a colour written in the map wins over a guess', () => {
   const [r, g, b] = readColor('#ff0000');
   assert.ok(r > g && r > b && r < 220 && g > 30, `muted: ${[r, g, b]}`);
   assert.equal(readColor('nonsense'), null);
-  assert.deepEqual(chooseStyle({ height: 6, area: 100, half: [5, 5], pitched: true, seed: 0.1, color: [1, 2, 3] }).color, [1, 2, 3]);
+  const [x, y, z] = chooseStyle({ height: 6, area: 100, half: [5, 5], pitched: true, seed: 0.1, color: [90, 140, 220] }).color;
+  assert.ok(x < y && y < z && z - x < 0.25 * z, `the hue stays, but as dull as real plaster: ${[x, y, z]}`);
 });
 
 test('files are read from a ZIP archive', () => {

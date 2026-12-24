@@ -44,6 +44,8 @@ float keepOf(vec3 root) {
   float range = min(uTreeRange, place.w * 300.0);
   return uGrow * (1.0 - smoothstep(range * 0.8, range, length(root))) * step(modelAt(root.xz + uEye.xz), 0.5);
 }
+/** Every tree has its own girth. */
+float girthOf() { return 0.8 + 0.42 * fract(look.w * 37.7); }
 mat2 turnOf() { float a = look.w * 6.283; return mat2(cos(a), sin(a), -sin(a), cos(a)); }
 vec2 windAt(vec3 root) {
   vec2 p = root.xz + uEye.xz;
@@ -68,15 +70,20 @@ vec3 litTree(vec3 rel, vec3 n, float up, float shade, float wood, vec4 look, flo
   c.r = min(c.r, c.g * 0.74);
   c.b = max(c.b, c.g * 0.3);
   c = max(c, vec3(0.014, 0.02, 0.009));
+  c *= min(1.0, 0.085 / luma(c)); // sunlit or pale things next to a tree leak into its colour
+  // No two trees are of one green: some are yellowish, some dull or bluish, some simply darker.
+  float tint = fract(look.w * 11.3);
+  c = mix(vec3(luma(c)) * vec3(1.03, 1.04, 0.72), c, 0.62 + 0.25 * fract(look.w * 23.9));
+  c *= mix(vec3(0.86, 0.95, 0.98), vec3(1.2, 1.04, 0.78), tint);
   if (isBirch) c *= vec3(1.12, 1.12, 0.9);
-  if (isPine) c *= vec3(1.0, 1.0, 1.06);
+  if (needles > 0.5) c *= isPine ? vec3(1.15, 1.15, 1.2) : vec3(1.25);
   if (needles < 0.5 && uAutumn > 0.0) {
     float hue = noise2(world.xz * 0.013) * 0.45 + look.w * 0.55;
     if (isBirch) hue = 0.3 + 0.2 * look.w;
     vec3 leaves = max(luma(c), 0.035) * (isGrass ? vec3(1.35, 1.1, 0.5) : mix(vec3(1.9, 1.15, 0.25), vec3(2.3, 0.7, 0.2), smoothstep(0.35, 0.8, hue)));
     c = mix(c, leaves, uAutumn * smoothstep(0.15, 0.4, hue) * 0.85);
   }
-  c *= (0.1 + shade * 4.2) * (0.85 + 0.3 * fract(look.w * 5.3)) * (isGrass ? 0.62 : 1.0);
+  c *= (0.05 + shade * (1.7 + shade * 2.7)) * (0.62 + 0.72 * fract(look.w * 5.3)) * (isGrass ? 0.62 : 1.0);
   if (uSnow > 0.0 && needles < 0.5) c = mix(c, vec3(0.13, 0.115, 0.1) * (0.5 + shade), uSnow * 0.8);
   vec3 bark = isBirch ? vec3(0.5, 0.48, 0.44) : isPine ? mix(vec3(0.075, 0.058, 0.045), vec3(0.105, 0.072, 0.047), smoothstep(0.4, 0.65, up)) : vec3(0.085, 0.068, 0.052);
   c = mix(c, bark * (0.16 + shade * 0.95), wood);
@@ -171,7 +178,7 @@ void main() {
   vKind = kind;
   vToEye = toEye * size * BALL;
   vec2 sway = windAt(root) * vUp * vUp;
-  p.xz = turn * p.xz + sway;
+  p.xz = turn * p.xz * girthOf() + sway;
   vRel = bend(middle + p * size);
   gl_Position = projectionMatrix * viewMatrix * vec4(vRel, 1.0);
 }`;
@@ -247,7 +254,7 @@ void main() {
   if (keep < 0.02 || vFar >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   mat2 turn = turnOf();
   vec3 p = position;
-  p.xz = turn * p.xz + windAt(root) * p.y * p.y;
+  p.xz = turn * p.xz * girthOf() + windAt(root) * p.y * p.y;
   // Single sprays tremble.
   p += (1.0 - extra.y) * 0.0016 * sin(uTime * vec3(3.1, 3.7, 2.9) + position.yzx * 60.0 + look.w * 20.0);
   vRel = bend(root + p * place.w * keep);

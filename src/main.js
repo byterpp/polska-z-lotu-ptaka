@@ -7,7 +7,7 @@ import { nearest } from './core/search.js';
 import { Pilot } from './core/pilot.js';
 import { WorkerPool } from './tiles/pool.js';
 import { CREDITS } from './tiles/sources.js';
-import { QUALITY, Tuner } from './core/quality.js';
+import { QUALITY, Tuner, startLevel } from './core/quality.js';
 import { View } from './render/view.js';
 import { Atlas } from './ui/atlas.js';
 import { Labels } from './ui/labels.js';
@@ -274,6 +274,8 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => pilot.keys.delete(e.code));
 addEventListener('blur', () => pilot.keys.clear());
 addEventListener('resize', () => view.resize());
+// Phones take the graphics card away from a page in the background; maps and shadows are not kept anywhere else.
+canvas.addEventListener('webglcontextrestored', () => location.reload());
 addEventListener('hashchange', () => {
   const next = parseHash(location.hash);
   if (next.mode !== mode) setMode(next.mode);
@@ -283,7 +285,7 @@ addEventListener('hashchange', () => {
 /* ---------- quality ---------- */
 
 const touch = matchMedia('(pointer: coarse)').matches;
-const tuner = new Tuner(touch);
+const tuner = new Tuner(touch, startLevel({ touch, before: saved('jakosc-auto', ''), cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory }));
 let choice = saved('jakosc', 'auto');
 if (!(choice in QUALITY)) choice = 'auto';
 const applyQuality = () => view.setQuality(QUALITY[choice === 'auto' ? tuner.level : choice], touch, choice === 'auto' ? tuner.scale : 1);
@@ -297,7 +299,9 @@ $('quality').addEventListener('change', (e) => {
 applyQuality();
 
 function tuneQuality(dt) {
-  if (choice === 'auto' && !document.hidden && tuner.frame(dt, view.terrain.progress > 0.9)) applyQuality();
+  if (choice !== 'auto' || document.hidden || !flying || !tuner.frame(dt, view.terrain.progress > 0.9)) return;
+  save('jakosc-auto', tuner.level); // the next visit starts there
+  applyQuality();
 }
 
 /* ---------- frame ---------- */
@@ -309,6 +313,9 @@ let shown = 0;
 let titleBox = null; // where the name of the place is written
 
 function step(now) {
+  requestAnimationFrame(step);
+  // Phones with fast screens: every second frame is enough, and the device stays cool.
+  if (touch && now - last < 9.5) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   tuneQuality((now - last) / 1000);
   last = now;
@@ -330,12 +337,11 @@ function step(now) {
       shown = now;
       titleBox = $('where').getBoundingClientRect();
       const share = view.terrain.progress;
-      progress(share > 0.97 ? 1 : 0.15 + share * 0.8);
+      progress(share > 0.93 ? 1 : 0.15 + share * 0.8);
       const direction = compass[Math.round((((heading % 360) + 360) % 360) / 45) % 8];
       $('facts').textContent = [place.region, `${Math.round(pilot.eye.y)} m n.p.m.`, `patrzysz na ${direction}`].filter(Boolean).join(' · ');
     }
   }
-  requestAnimationFrame(step);
 }
 
 const atlas = new Atlas(fly);

@@ -1,6 +1,6 @@
 // The ground under the flight: asks for tiles, keeps them in memory, and turns the chosen ones into meshes.
 import * as THREE from 'three';
-import { selectTiles, nodeKey, parentOf } from '../core/quadtree.js';
+import { Ranges, affordable, chooseEvicted, selectTiles, nodeKey, parentOf } from '../core/quadtree.js';
 import { coarsest } from '../core/relief.js';
 import { groundGeometry, groundMaterial, waterMaterial, buildingMaterial, buildingShadow } from './surface.js';
 import { detailTexture } from './detail.js';
@@ -18,8 +18,12 @@ function texture(data, width, options) {
   t.generateMipmaps = !options.nearest;
   t.anisotropy = options.nearest ? 1 : options.anisotropy;
   t.needsUpdate = true;
+  t.onUpdate = () => { t.image.data = null; }; // the graphics card has its copy now
   return t;
 }
+
+/** Lets go of numbers that only the graphics card needs. */
+function release() { this.array = null; }
 
 /** The part of the ground grid that touches water. `wet` marks squares of the tile, 1 = some water. */
 export function wetGeometry(ground, wet) {
@@ -53,7 +57,6 @@ class Tile {
     Object.assign(this, node);
     this.low = result.low;
     this.high = result.high;
-    this.heights = result.heights;
     this.wet = result.wet;
     this.trees = result.trees;
     this.buildings = result.buildings;
@@ -88,6 +91,7 @@ export class Terrain {
     this.tiles = new Map();
     this.loading = new Map();
     this.failed = new Map();
+    this.ranges = new Ranges();
     this.fresh = [];
     this.frameNumber = 0;
     this.geometries = {};
@@ -127,6 +131,7 @@ export class Terrain {
     for (const tile of [...this.tiles.values(), ...this.fresh]) tile.dispose();
     this.tiles.clear();
     this.fresh = [];
+    this.ranges = new Ranges();
     this.scene.clear();
   }
 
@@ -151,11 +156,12 @@ export class Terrain {
     }
   }
 
-  /** Sends at most two tiles a frame to the GPU, so loading never makes the flight stutter. */
+  /** Sends one or two tiles a frame to the GPU, so loading never makes the flight stutter. */
   upload() {
-    for (const tile of this.fresh.splice(0, this.tiles.size < 12 ? 6 : 2)) {
+    for (const tile of this.fresh.splice(0, this.tiles.size < 12 ? 6 : this.quality.uploads)) {
       Object.values(tile.textures).forEach((t) => this.renderer.initTexture(t));
       this.tiles.set(tile.key, tile);
+      this.ranges.set(tile.key, tile.low, tile.high);
     }
   }
 
@@ -176,22 +182,18 @@ export class Terrain {
       pixelsPerRadian: this.quality.height / 2 / Math.tan((camera.fov * Math.PI) / 360),
       tilePixels: this.quality.tilePixels, maxZoom: this.quality.maxZoom,
       isReady: (key) => this.tiles.has(key),
-      heights: (n) => {
-        for (let q = n; q.z >= 8; q = parentOf(q)) {
-          const t = this.tiles.get(nodeKey(q.z, q.x, q.y));
-          if (t) return [t.low, t.high];
-        }
-        return null;
-      },
+      heights: (n) => this.ranges.of(n),
     });
     const waiting = new Set(this.fresh.map((t) => t.key));
-    const want = choice.want.filter((n) => !waiting.has(n.key));
-    this.missing = want.filter((n) => n.priority > this.quality.tilePixels * 0.4).length;
+    let kept = waiting.size;
+    for (const tile of this.tiles.values()) if (choice.used.has(tile.key) || tile.grow > 0) kept++;
+    const want = affordable(choice.want.filter((n) => !waiting.has(n.key)), this.quality.memory, kept, (key) => this.loading.has(key));
+    this.missing = want.filter((n) => n.visible && n.priority > this.quality.tilePixels * 0.4).length;
     this.request(want, now);
     this.show(choice.draw, eye, dt);
     this.shared.uPixels.value = this.quality.height / 2 / Math.tan((camera.fov * Math.PI) / 360);
     this.trees.update(this.scene, this.things.filter((t) => t.mesh.userData.count), eye, camera, this.quality.trees);
-    this.evict(choice.used);
+    this.evict(choice);
   }
 
   request(want, now) {
@@ -296,6 +298,9 @@ export class Terrain {
       g.setAttribute('normal', new THREE.BufferAttribute(tile.buildings.normal, 3, true));
       g.setAttribute('data', new THREE.BufferAttribute(tile.buildings.data, 4));
       g.setAttribute('color', new THREE.BufferAttribute(tile.buildings.color, 3, true));
+      for (const a of Object.values(g.attributes)) a.onUpload(release);
+      g.boundingSphere = new THREE.Sphere(); // three.js would measure the numbers released above; only sorting asks for it
+      tile.buildings = true;
       add(g, buildingMaterial(this.shared, u), buildingShadow(this.shared, u));
     }
     if (tile.trees) {
@@ -320,12 +325,10 @@ export class Terrain {
     }
   }
 
-  evict(used) {
-    const frame = this.frameNumber;
-    for (const key of used) { const t = this.tiles.get(key); if (t) t.lastUsed = frame; }
+  evict({ used, spare }) {
+    for (const key of used) { const t = this.tiles.get(key); if (t) t.lastUsed = this.frameNumber; }
     if (this.tiles.size <= this.quality.memory) return;
-    const old = [...this.tiles.values()].filter((t) => t.lastUsed < frame - 60 && t.grow === 0).sort((a, b) => a.lastUsed - b.lastUsed);
-    for (const tile of old.slice(0, this.tiles.size - this.quality.memory)) {
+    for (const tile of chooseEvicted([...this.tiles.values()], this.quality.memory, used, spare, (t) => t.grow > 0)) {
       tile.dispose();
       this.tiles.delete(tile.key);
     }

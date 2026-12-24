@@ -118,6 +118,16 @@ export class HeightField {
   }
 }
 
+/** The same area with half as many samples along a side, each the mean of four. */
+export function halfField({ data, n, x0, z0, texel }) {
+  const m = n >> 1;
+  const out = new Float32Array(m * m);
+  for (let j = 0, k = 0; j < m; j++) {
+    for (let i = 0, a = j * 2 * n; i < m; i++, k++, a += 2) out[k] = (data[a] + data[a + 1] + data[a + n] + data[a + n + 1]) / 4;
+  }
+  return new HeightField(out, m, x0, z0, texel * 2);
+}
+
 /**
  * Level of the valley floors on a coarse grid: the lowest ground within `reach` cells, smoothed.
  * The mist lies on this surface, so it fills valleys and leaves peaks above it.

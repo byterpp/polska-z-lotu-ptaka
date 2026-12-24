@@ -8,6 +8,37 @@
 
 export const shadowPasses = (texels) => Math.ceil(Math.log2(texels));
 
+const JUMP = 1e-3; // radians between two frames: more than the clock does, so someone moved the sun
+
+/**
+ * Decides when the shadow maps are made again. The sun creeps, so the work is spread over many frames and the old
+ * maps stay on show until the new ones are complete; only after a jump of the sun everything is done at once.
+ * `make(sun)` starts the work and returns an iterator over the texels each pass draws; `done()` puts the result on show.
+ */
+export class ShadowSchedule {
+  constructor(make, done) {
+    Object.assign(this, { make, done, job: null, from: null, last: null });
+  }
+
+  /** Forgets everything: the next frame computes maps at once. */
+  reset() { Object.assign(this, { job: null, from: null, last: null }); }
+
+  /** `step`: how far (radians) the sun moves between two maps; `budget`: texels to draw in one frame. */
+  frame(sun, step, budget) {
+    const away = (v) => (v ? Math.hypot(sun.x - v.x, sun.y - v.y, sun.z - v.z) : Infinity);
+    const jumped = away(this.last) > JUMP;
+    this.last = { x: sun.x, y: sun.y, z: sun.z };
+    if (jumped || (!this.job && away(this.from) > step)) {
+      this.from = this.last;
+      this.job = this.make(this.from);
+    }
+    for (let left = jumped ? Infinity : budget; this.job && left > 0;) {
+      const { value, done } = this.job.next();
+      if (done) { this.job = null; this.done(); } else left -= value;
+    }
+  }
+}
+
 /** Reference version on a CPU grid with nearest sampling along x or z. Used in tests. */
 export function shadowHeights(heights, n, dx, dz, tan, texel) {
   let s = new Float32Array(n * n);

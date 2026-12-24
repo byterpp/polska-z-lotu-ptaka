@@ -60,6 +60,7 @@ async function open(path, viewport = { width: 1100, height: 700 }, prepare = nul
 const picture = (page) => page.evaluate(() => {
   const c = Object.assign(document.createElement('canvas'), { width: 64, height: 40 });
   const g = c.getContext('2d');
+  window.app.view.render(0); // the canvas keeps its picture only until the end of the task
   g.drawImage(document.getElementById('view'), 0, 0, 64, 40);
   const d = g.getImageData(0, 0, 64, 40).data;
   const v = Array.from({ length: 2560 }, (_, i) => (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3);
@@ -87,7 +88,7 @@ const tests = {
     const worst = await page.evaluate(async () => {
       const { view } = window.app;
       const { near, far, nearShadow } = view.region.current;
-      const n = near.n;
+      const { n, texel } = nearShadow.region; // has half the texels of `near` in low quality
       const out = new Float32Array(n * n * 2); // height of the shade and distance to what casts it
       view.renderer.readRenderTargetPixels(nearShadow.pair[0], 0, 0, n, n, out);
       const flat = Math.hypot(view.sun.x, view.sun.z);
@@ -96,7 +97,7 @@ const tests = {
       const wrong = [];
       for (let k = 0; k < 400; k++) {
         const [i, j] = [40 + ((k * 7919) % (n - 80)), 40 + ((k * 104729) % (n - 80))];
-        const [x, z] = [near.x0 + (i + 0.5) * near.texel, near.z0 + (j + 0.5) * near.texel];
+        const [x, z] = [near.x0 + (i + 0.5) * texel, near.z0 + (j + 0.5) * texel];
         let slow = -Infinity;
         for (let t = near.texel; t < 45000; t += near.texel * (t < 6000 ? 0.5 : 3)) slow = Math.max(slow, height(x + dx * t, z + dz * t) - t * tan);
         wrong.push(Math.abs(slow - out[(j * n + i) * 2]));
@@ -105,6 +106,45 @@ const tests = {
       return { half: wrong[200], most: wrong[380], tan };
     });
     assert.ok(worst.half < 1 && worst.most < 4, `metres off: ${JSON.stringify(worst)}`);
+    assert.deepEqual(errors, []);
+  },
+
+  async 'shadows follow the sun a little in every frame, and at once after a jump'() {
+    const { page, errors } = await open('#tatry/wschod');
+    const seen = await page.evaluate(async () => {
+      const { view, pilot } = window.app;
+      pilot.paused = true; // stops the clock
+      const { schedule, current } = view.region;
+      for (let i = 0; i < 60; i++) view.render(0); // finishes what is still in progress
+      const half = current.nearShadow.region.n >> 1;
+      const read = () => { const out = new Float32Array(256 * 2); view.renderer.readRenderTargetPixels(current.nearShadow.pair[0], half, half, 256, 1, out); return out; };
+      const same = (a, b) => a.every((v, i) => v === b[i]);
+      const move = (angle) => { const { x, y, z } = view.sun; view.sun.set(x, y + angle, z).normalize(); };
+      const before = read();
+      let frames = 0;
+      let early = 0;
+      move(8e-4);
+      do { view.render(0); frames++; if (schedule.job && !same(read(), before)) early++; } while (schedule.job && frames < 100);
+      const after = read();
+      // The same sun at once must give the very same map.
+      schedule.reset();
+      view.render(0);
+      const whole = same(read(), after);
+      move(0.02);
+      view.render(0);
+      return { frames, early, changed: !same(before, after), whole, jump: !schedule.job && !same(read(), after) };
+    });
+    assert.ok(seen.frames > 10 && seen.frames < 40, JSON.stringify(seen));
+    assert.deepEqual({ ...seen, frames: 0 }, { frames: 0, early: 0, changed: true, whole: true, jump: true });
+    assert.deepEqual(errors, []);
+  },
+
+  async 'the photo button saves a picture, not a black sheet'() {
+    const { page, errors } = await open('#tatry/wschod');
+    await page.getByRole('button', { name: 'Więcej' }).click();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#photo').click()]);
+    const { channels } = await sharp(await download.path()).stats();
+    assert.ok(channels[1].mean > 25 && channels[1].stdev > 12, `mean ${channels[1].mean}, spread ${channels[1].stdev}`);
     assert.deepEqual(errors, []);
   },
 
@@ -117,8 +157,9 @@ const tests = {
     await page.waitForFunction(() => location.hash.startsWith('#sniezka/') && window.app.flying, null, { timeout: 20000 });
     assert.equal(await page.locator('#place').textContent(), 'Śnieżka');
     await page.getByRole('button', { name: 'Zmień miejsce' }).click();
-    const map = await page.locator('#map').boundingBox();
-    await page.mouse.click(map.x + map.width * 0.5, map.y + map.height * 0.42);
+    const map = page.locator('#map');
+    const { width, height } = await map.boundingBox();
+    await map.click({ position: { x: width * 0.5, y: height * 0.42 } }); // waits until the sheet stops moving
     await page.waitForFunction(() => /^#5\d\.\d+,1\d\.\d+\//.test(location.hash), null, { timeout: 5000 });
     assert.deepEqual(errors, []);
   },
@@ -154,10 +195,9 @@ const tests = {
     await page.getByRole('button', { name: 'Steruj sam' }).click();
     const before = await page.evaluate(() => window.app.pilot.heading);
     await page.keyboard.down('ArrowRight');
-    await page.waitForTimeout(500);
+    // Held until it turns, not for a set time: a busy graphics card draws few frames.
+    await page.waitForFunction((from) => window.app.pilot.heading - from > 5, before, { timeout: 10000 });
     await page.keyboard.up('ArrowRight');
-    const after = await page.evaluate(() => window.app.pilot.heading);
-    assert.ok(after - before > 5, `turned by ${after - before}`);
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => window.app.pilot.manual), false);
     assert.deepEqual(errors, []);

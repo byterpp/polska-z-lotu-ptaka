@@ -1,6 +1,7 @@
 // Two square height maps that travel with the camera: 16 km across in detail and 75 km coarsely.
 import * as THREE from 'three';
-import { HeightField, DEM_SIZE, valleyFloor } from '../tiles/heights.js';
+import { HeightField, DEM_SIZE, halfField, valleyFloor } from '../tiles/heights.js';
+import { ShadowSchedule } from '../core/shadow.js';
 import { ShadowMap } from './shadows.js';
 
 const LEVELS = { near: { zoom: 13, count: 5 }, far: { zoom: 10, count: 3 } };
@@ -9,6 +10,7 @@ const MIST_CELLS = 96;
 function floatTexture(field) {
   const t = new THREE.DataTexture(field.data, field.n, field.n, THREE.RedFormat, THREE.FloatType);
   t.needsUpdate = true;
+  t.onUpdate = () => { t.image.data = null; }; // the graphics card has its copy now
   return t;
 }
 
@@ -17,6 +19,8 @@ export class Region {
     Object.assign(this, { renderer, shared, pool });
     this.current = null;
     this.turn = 0;
+    this.relief = { half: false, step: 2.5e-4 };
+    this.schedule = new ShadowSchedule((sun) => this.compute(sun), () => this.showShadows());
     Object.assign(shared, {
       tShadowNear: { value: null }, tShadowFar: { value: null }, tHeightNear: { value: null }, tHeightFar: { value: null }, tOpen: { value: null },
       uNearBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uFarBox: { value: new THREE.Vector4(0, 0, 1, 1) }, tMist: { value: null },
@@ -30,29 +34,66 @@ export class Region {
     const ty = Math.round(at.y - count / 2);
     const { data } = await this.pool.run({ type: 'region', zoom, count, x: tx, y: ty });
     const box = frame.tileBox(zoom, tx, ty);
-    const field = new HeightField(data, count * DEM_SIZE, box.x0, box.z0, box.size / DEM_SIZE);
-    field.texture = floatTexture(field);
-    return field;
+    return new HeightField(data, count * DEM_SIZE, box.x0, box.z0, box.size / DEM_SIZE);
   }
 
   /** Loads maps around a point and puts them to use when both are ready. */
   async open(frame, x, z) {
     const turn = ++this.turn;
     const [near, far] = await Promise.all([this.loadLevel(frame, 'near', x, z), this.loadLevel(frame, 'far', x, z)]);
-    if (turn !== this.turn) { near.texture.dispose(); far.texture.dispose(); return false; }
+    if (turn !== this.turn) return false;
     this.release();
-    const farShadow = new ShadowMap(far);
-    this.current = { frame, near, far, farShadow, nearShadow: new ShadowMap(near, farShadow), mist: this.makeMist(far) };
-    this.current.nearShadow.makeOpenness(this.renderer);
+    this.current = { frame, near, far, mist: this.makeMist(far) };
+    this.makeMaps();
+    this.shared.tMist.value = this.current.mist;
+    return true;
+  }
+
+  /** `relief`: { half: maps with half the texels along a side, step: radians the sun moves between two shadow maps }. */
+  setQuality(relief) {
+    const again = this.current && relief.half !== this.relief.half;
+    this.relief = relief;
+    if (!again) return;
+    this.releaseMaps();
+    this.makeMaps();
+  }
+
+  /**
+   * Heights and shadows on the graphics card. Shaders read both with one number of texels, so they always have the
+   * same size; `near` and `far` themselves keep every sample for questions about the height of the ground.
+   */
+  makeMaps() {
+    const c = this.current;
+    const [near, far] = [c.near, c.far].map((field) => {
+      const map = this.relief.half ? halfField(field) : new HeightField(field.data, field.n, field.x0, field.z0, field.texel);
+      map.texture = floatTexture(map);
+      return map;
+    });
+    c.farShadow = new ShadowMap(far);
+    c.nearShadow = new ShadowMap(near, c.farShadow);
+    c.nearShadow.makeOpenness(this.renderer);
     const s = this.shared;
     s.tHeightNear.value = near.texture;
     s.tHeightFar.value = far.texture;
     s.uNearBox.value.set(near.x0, near.z0, 1 / near.size, near.n);
     s.uFarBox.value.set(far.x0, far.z0, 1 / far.size, far.n);
-    s.tOpen.value = this.current.nearShadow.open.texture;
-    s.tMist.value = this.current.mist;
-    this.sunKey = null;
-    return true;
+    s.tOpen.value = c.nearShadow.open.texture;
+    this.showShadows();
+    this.schedule.reset();
+  }
+
+  /** The far map first: shadows that come from outside the near one are read from it. */
+  *compute(sun) {
+    const { farShadow, nearShadow } = this.current;
+    yield* farShadow.compute(this.renderer, sun);
+    yield* nearShadow.compute(this.renderer, sun);
+    farShadow.swap();
+    nearShadow.swap();
+  }
+
+  showShadows() {
+    this.shared.tShadowNear.value = this.current.nearShadow.texture;
+    this.shared.tShadowFar.value = this.current.farShadow.texture;
   }
 
   /** Valley floor and depth of the relief on a coarse grid; together they say how high the mist reaches. */
@@ -84,14 +125,8 @@ export class Region {
 
   updateSun(sun) {
     if (!this.current) return;
-    // Moving by less than a hundredth of a degree changes nothing visible.
-    const key = `${sun.x.toFixed(4)},${sun.y.toFixed(4)},${sun.z.toFixed(4)}`;
-    if (key === this.sunKey) return;
-    this.sunKey = key;
-    this.current.farShadow.update(this.renderer, sun);
-    this.current.nearShadow.update(this.renderer, sun);
-    this.shared.tShadowNear.value = this.current.nearShadow.texture;
-    this.shared.tShadowFar.value = this.current.farShadow.texture;
+    // One pass over the near map in a frame, or a few over the smaller far one.
+    this.schedule.frame(sun, this.relief.step, this.current.nearShadow.region.n ** 2);
   }
 
   height(x, z) {
@@ -111,15 +146,18 @@ export class Region {
 
   release() {
     if (!this.current) return;
-    const { near, far, farShadow, nearShadow, mist } = this.current;
-    [near.texture, far.texture, mist].forEach((t) => t.dispose());
-    farShadow.dispose();
-    nearShadow.dispose();
+    this.current.mist.dispose();
+    this.releaseMaps();
+  }
+
+  releaseMaps() {
+    for (const shadow of [this.current.farShadow, this.current.nearShadow]) { shadow.region.texture.dispose(); shadow.dispose(); }
   }
 
   close() {
     this.turn++;
     this.release();
     this.current = null;
+    this.schedule.reset();
   }
 }

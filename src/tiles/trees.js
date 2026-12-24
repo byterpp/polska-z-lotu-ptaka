@@ -80,7 +80,7 @@ export function plantTrees({ size, spacing, forestAt, waterAt, photoAt, colorAt,
       const kind = stand((origin[0] + x) / 260, (origin[1] + z) / 260);
       const name = chooseSpecies({ y, forest, dark, kind, roll: (roll * 997) % 1 });
       const treeline = Math.min(1, Math.max(0.3, (1620 - y) / 350));
-      const height = (forest ? 13 + tall * 10 : 5.5 + tall * 7) * treeline * (name === 'spruce' || name === 'pine' ? 1.12 : 1);
+      const height = (forest ? 11 + tall * 13 : 4.5 + tall ** 1.4 * 10) * treeline * (name === 'spruce' || name === 'pine' ? 1.12 : 1);
       add(y > 1480 && name === 'spruce' && tall < 0.6 ? 'bush' : name, x, z, height, color, roll); // dwarf pine above the wood
     }
   }

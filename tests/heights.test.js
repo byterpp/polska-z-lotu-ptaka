@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Grid, HeightField, decodeTerrarium, decodeTile, meshHeights, subRegion, surfaceTexture, valleyFloor } from '../src/tiles/heights.js';
-import { shadowHeights, shadowPasses } from '../src/core/shadow.js';
+import { Grid, HeightField, decodeTerrarium, decodeTile, halfField, meshHeights, subRegion, surfaceTexture, valleyFloor } from '../src/tiles/heights.js';
+import { ShadowSchedule, shadowHeights, shadowPasses } from '../src/core/shadow.js';
 import { seeded } from '../src/core/random.js';
 
 const make = (n, f) => { const d = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = f(i + 0.5, j + 0.5); return d; };
@@ -83,4 +83,28 @@ test('doubling finds the same shadow as checking every step', () => {
     }
   }
   assert.equal(shadowPasses(2560), 12);
+});
+
+test('a field with half the samples covers the same ground', () => {
+  const field = new HeightField(make(64, (x, y) => 5 * x + 3 * y), 64, -100, 40, 10);
+  const half = halfField(field);
+  assert.deepEqual([half.n, half.size, half.x0, half.z0], [32, 640, -100, 40]);
+  for (const [x, z] of [[0, 100], [333, 512], [-60, 90]]) assert.ok(Math.abs(half.sample(x, z) - field.sample(x, z)) < 1e-3);
+});
+
+test('shadow maps: spread over frames when the sun creeps, at once when it jumps, never shown unfinished', () => {
+  const log = [];
+  const schedule = new ShadowSchedule(function* (sun) { for (let i = 0; i < 5; i++) { log.push('pass'); yield 10; } log.push(sun.x); }, () => log.push('shown'));
+  const take = () => log.splice(0).join(' ');
+  const frame = (x) => { schedule.frame({ x, y: 0, z: 0 }, 2e-4, 20); return take(); };
+  const all = 'pass pass pass pass pass';
+  assert.equal(frame(1), `${all} 1 shown`, 'the first one at once');
+  assert.equal(frame(1.0001), '', 'too small a change');
+  assert.equal(frame(1.0003), 'pass pass');
+  assert.equal(frame(1.0004), 'pass pass');
+  assert.equal(frame(1.0005), 'pass 1.0003 shown', 'made for the sun of its first pass');
+  assert.equal(frame(1.0006), 'pass pass', 'and the next one starts');
+  assert.equal(frame(2), `${all} 2 shown`, 'a jump drops the work in progress');
+  schedule.reset();
+  assert.equal(frame(2), `${all} 2 shown`);
 });

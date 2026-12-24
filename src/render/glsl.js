@@ -197,16 +197,15 @@ float objectShadow(vec3 rel) {
   vec2 e = min(s.xy, 1.0 - s.xy);
   float edge = smoothstep(0.0, 0.06, min(e.x, e.y));
   if (edge <= 0.0 || s.z >= 1.0) return 1.0;
-  float texel = 1.0 / float(textureSize(tObjects, 0).x);
-  float angle = hash1(gl_FragCoord.xy) * 6.283;
-  mat2 turn = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
+  // Sixteen texels weighed as a smooth hill of three by three: soft edges without the sand that random samples leave.
+  vec2 p = s.xy * float(textureSize(tObjects, 0).x) - 0.5;
+  ivec2 at = ivec2(floor(p));
+  vec2 f = fract(p);
+  vec4 wx = vec4(1.0 - f.x, 1.0, 1.0, f.x) / 3.0;
+  vec4 wy = vec4(1.0 - f.y, 1.0, 1.0, f.y) / 3.0;
   float lit = 0.0;
-  for (int i = 0; i < 6; i++) {
-    float r = sqrt((float(i) + 0.5) / 6.0) * 1.7;
-    float t = float(i) * 2.399963;
-    lit += step(s.z - 0.0006, textureLod(tObjects, s.xy + turn * vec2(cos(t), sin(t)) * r * texel, 0.0).r);
-  }
-  return mix(1.0, lit / 6.0, edge);
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) lit += step(s.z - 0.0006, texelFetch(tObjects, at + ivec2(x - 1, y - 1), 0).r) * wx[x] * wy[y];
+  return mix(1.0, lit, edge);
 }
 float openness(vec2 xz) {
   vec2 uv = (xz - uNearBox.xy) * uNearBox.z;

@@ -31,7 +31,7 @@ Space pauses, dragging looks around, the wheel changes the height, `H` hides eve
 | Terrain | A quadtree of map tiles, zoom 8 to 18, chosen by their size on screen. All levels download side by side, a coarse tile stays until its children are ready, and new ones blend in |
 | Colour | Aerial photos come from different days and have shadows burnt in. Each is corrected to a cloudless satellite mosaic at a scale of 100 m, so the photo gives the detail and the satellite gives the colour |
 | Sky | Transmittance, multiple scattering and sky tables after Hillaire (2020), recomputed every frame. Dawn colours are a result, not a palette |
-| Mountain shadows | A shadow stored as a height, computed by doubling: 12 passes instead of thousands of steps per ray. The same map puts shafts of light into the mist |
+| Mountain shadows | A shadow stored as a height, computed by doubling: 12 passes instead of thousands of steps per ray, one pass a frame, so the flight never stutters. The same map puts shafts of light into the mist |
 | Mist | Ray marched at half resolution and accumulated over frames. It lies on a smoothed surface of valley floors, so it fills valleys and leaves peaks above it |
 | Trees | Planted where the map has a forest and where the photo shows a crown, coloured from the photo. Spruces, pines, birches, broadleaf trees and bushes grow from rules as models with branches and leaves. Beyond 190 m two triangles take their place, with a picture of the same model taken at the start from 64 directions together with normals and depth, so light falls on them the same way |
 | Ground | Sharp aerial photos under the camera, continued by a fine structure of grass, soil, forest floor or cracked rock, chosen by what the photo shows |
@@ -50,14 +50,14 @@ Space pauses, dragging looks around, the wheel changes the height, `H` hides eve
 ```
 npm install
 npm run dev            # development server
-npm test               # 83 tests of the logic
+npm test               # 99 tests of the logic
 npm run test:browser   # the real page in Chrome with an invented landscape, needs Chrome
 npm run build
 ```
 
 The browser test compares shadows from the graphics card with a slow calculation on the processor. Scripts in `narzedzia/` rebuild the map of Poland, the list of places, the building survey and the city models.
 
-The building survey and the photographed walls (about 500 MB together) are not on the `main` branch. To have them locally, copy the folders `wysokosci/` and `sciany/` from the `gh-pages` branch to `public/`. The page works without them too, with simpler buildings.
+The building survey and the photographed walls (about 800 MB together) are not on the `main` branch. To have them locally, copy the folders `wysokosci/` and `sciany/` from the `gh-pages` branch to `public/`. The page works without them too, with simpler buildings.
 
 ## Data
 

@@ -41,7 +41,7 @@ export function leafTexture(size = CELL) {
       leaf(0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r, long * (0.7 + random() * 0.6), wide * (0.7 + random() * 0.6), random() * 6.283, 0.06 + depth * 0.46 + random() * 0.34);
     }
   };
-  cell('broad', () => spray(420, 0.026, 0.016, 0.47));
+  cell('broad', () => spray(620, 0.02, 0.0115, 0.47));
   cell('birch', () => {
     // Thin hanging twigs with small leaves.
     for (let k = 0; k < 34; k++) {
@@ -188,33 +188,37 @@ function crown(t, cell, lobes, cards, size, middle, hang = 0) {
       let up = cross(side, face);
       if (hang) up = unit([up[0] * (1 - hang), Math.abs(up[1]) + hang, up[2] * (1 - hang)]);
       else { const w = t.random() * 6.283; [side, up] = [add(side.map((q) => q * Math.cos(w)), up, Math.sin(w)), add(up.map((q) => q * Math.cos(w)), side, -Math.sin(w))]; }
-      const s = size * (0.8 + t.random() * 0.45);
+      const s = size * (0.7 + t.random() * 0.65);
+      const tone = 0.72 + 0.4 * t.random(); // sprays differ, or the crown looks like one smooth ball
       t.card(cell, p, side.map((q) => q * s), up.map((q) => q * s * (hang ? 1.25 : 1)), (q) => {
         const local = add(q, lobe.at, -1);
         const whole = add(q, middle, -1);
         const height = (q[1] - low) / (high - low);
-        return { n: add(add(unit(local), unit(whole), 0.55), [0, 0.2, 0]), shade: Math.min(1, (0.2 + 0.8 * Math.min(1, Math.hypot(...local) / lobe.r) ** 1.5) * (0.5 + 0.55 * height)) };
+        return { n: add(add(unit(local), unit(whole), 0.55), [0, 0.2, 0]), shade: Math.min(1, (0.08 + 0.92 * Math.min(1, Math.hypot(...local) / lobe.r) ** 2) * (0.42 + 0.63 * height) * tone) };
       });
     }
   }
 }
 
-function broadleaf(seed) {
+/** Broad trees come in three habits: round, tall and spreading. Boughs are uneven, with gaps between them. */
+function broadleaf(seed, habit = 0) {
   const t = new Plant(seed);
   const middle = [0, 0.6, 0];
-  const lobes = [{ at: [0, 0.62, 0], r: 0.27 }];
-  const count = 7;
-  t.wood([0, -0.03, 0], [0, 0.34, 0], 0.026, 0.019, 6);
+  const [wide, high] = [[1, 1], [0.78, 1.12], [1.14, 0.9]][habit % 3];
+  const lean = (t.random() - 0.5) * 0.08;
+  const lobes = [{ at: [lean, 0.6, 0], r: 0.21 }];
+  const count = 9;
+  t.wood([0, -0.03, 0], [lean * 0.5, 0.34, 0], 0.026, 0.019, 6);
   for (let k = 0; k < count; k++) {
-    const a = ((k + t.random() * 0.6) / count) * Math.PI * 2;
-    const y = 0.42 + ((k * 3) % count) / count * 0.38;
-    const out = 0.2 * Math.sqrt(Math.max(0.2, 1 - ((y - 0.58) / 0.36) ** 2)) + t.random() * 0.03;
-    const at = [Math.cos(a) * out, y, Math.sin(a) * out];
-    lobes.push({ at, r: 0.125 + t.random() * 0.05 });
-    t.wood([0, 0.26 + k * 0.02, 0], at, 0.012, 0.004, 3, 0.6);
+    const a = ((k + t.random() * 0.9) / count) * Math.PI * 2;
+    const y = 0.38 + (((k * 4) % count) / count) * 0.4 * high;
+    const out = wide * (0.21 * Math.sqrt(Math.max(0.2, 1 - ((y - 0.56) / 0.36) ** 2)) * (0.7 + t.random() * 0.5));
+    const at = [Math.cos(a) * out + lean, y, Math.sin(a) * out];
+    lobes.push({ at, r: 0.075 + t.random() ** 1.5 * 0.095, flat: 0.65 + t.random() * 0.4 });
+    t.wood([0, 0.24 + k * 0.02, 0], at, 0.012, 0.004, 3, 0.6);
   }
-  lobes.push({ at: [(t.random() - 0.5) * 0.1, 0.84, (t.random() - 0.5) * 0.1], r: 0.15 });
-  crown(t, 'broad', lobes, 150, 0.082, middle);
+  lobes.push({ at: [lean + (t.random() - 0.5) * 0.12, 0.84, (t.random() - 0.5) * 0.12], r: 0.09 + t.random() * 0.05 });
+  crown(t, 'broad', lobes, 146, 0.08, middle);
   return t.geometry();
 }
 
@@ -304,6 +308,6 @@ const GROW = { spruce, pine, broad: broadleaf, birch, bush, grass };
 /** One geometry for every number in SPECIES. */
 export function growPlants() {
   const out = [];
-  for (const [name, numbers] of Object.entries(SPECIES)) numbers.forEach((n, k) => { out[n] = GROW[name](100 + n * 17 + k); });
+  for (const [name, numbers] of Object.entries(SPECIES)) numbers.forEach((n, k) => { out[n] = GROW[name](100 + n * 17 + k, k); });
   return out;
 }

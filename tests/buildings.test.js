@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Mesh, addBuilding, area2, cleanRing, insetRing } from '../src/tiles/buildings.js';
-import { ROOF, STYLE } from '../src/tiles/style.js';
+import { Mesh, addBuilding, addRoofThings, area2, cleanRing, insetRing, placeSeed, wallCode } from '../src/tiles/buildings.js';
+import { COVER, ROOF, STYLE, roofLook } from '../src/tiles/style.js';
 import { cityMesh, packCity, polygonNormal, unpackCity } from '../src/tiles/city.js';
 import { chooseSpecies, looksLikeCrown, plantTrees } from '../src/tiles/trees.js';
 import { seeded } from '../src/core/random.js';
@@ -65,7 +65,7 @@ test('a courtyard stays open to the sky', () => {
   addBuilding(mesh, rings, 0, 10, 400, { seed: 0.5 });
   let roof = 0;
   for (let i = 0; i < mesh.position.length; i += 9) {
-    if (mesh.data[(i / 3) * 4 + 2] !== ROOF) continue;
+    if (mesh.data[(i / 3) * 4 + 2] % 10 !== ROOF) continue;
     const [ax, , az, bx, , bz, cx, , cz] = mesh.position.slice(i, i + 9);
     roof += Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) / 2;
   }
@@ -101,9 +101,48 @@ test('city files: Wawel and Malbork castle are really there', () => {
     const mesh = new Mesh();
     cityMesh(mesh, buildings, { offset: { x: 200, z: 200 }, scale: 1, size: 400, colorAt: () => [150, 90, 70], random: seeded(1), ground: () => 0, brick: city.brick });
     assert.ok(mesh.position.length > 3000 && mesh.position.every(Number.isFinite), city.id);
-    if (city.id === 'malbork') assert.ok(mesh.data.filter((v, i) => i % 4 === 2 && v === STYLE.brick).length > 500, 'the castle is of brick');
+    if (city.id === 'malbork') assert.ok(mesh.data.filter((v, i) => i % 4 === 2 && v % 10 === STYLE.brick).length > 500, 'the castle is of brick');
   }
   assert.ok(tallest.krakow > 60 && tallest.gdansk > 80 && tallest.malbork > 60, JSON.stringify(tallest));
+});
+
+test('a wall tells the shader its kind, height, length and whether it is blank', () => {
+  for (const seed of [0, 0.5, 250 / 255]) {
+    const [z, w] = wallCode(STYLE.tenement, 17.3, 84.26, seed);
+    assert.equal(z % 10, STYLE.tenement);
+    assert.ok(Math.abs(Math.floor(z / 10) / 4 - 17.3) <= 0.125);
+    assert.equal(Math.floor(Math.fround(w)), 843);
+    assert.ok(Math.abs(((Math.fround(w) % 1) - 0.02) / 0.96 - seed) < 1e-3);
+    assert.equal(wallCode(STYLE.tenement, 17.3, 84.26, seed, true)[1], -w);
+  }
+});
+
+test('the colour of a roof ignores shade and leans towards real materials', () => {
+  const tiles = [[150, 90, 70], [146, 88, 72], [152, 95, 74], [20, 30, 45], [22, 30, 40], [250, 250, 250]];
+  const clay = roofLook(tiles);
+  assert.equal(clay.cover, COVER.clay);
+  assert.ok(clay.color[0] > clay.color[1] * 1.2 && clay.color[0] > 90);
+  const felt = roofLook([[90, 104, 84], [88, 100, 82], [92, 104, 86]]);
+  assert.notEqual(felt.cover, COVER.clay);
+  assert.ok(Math.max(...felt.color) - Math.min(...felt.color) < 14, 'green of the trees around is taken out');
+});
+
+test('chimneys stand on the ridge, and houses look the same every time', () => {
+  const ring = [[0, 0], [24, 0], [24, 10], [0, 10]];
+  const build = () => {
+    const mesh = new Mesh();
+    const look = { seed: placeSeed(12, 34), style: STYLE.tenement };
+    const top = addBuilding(mesh, [ring], 0, 9, 400, look, {});
+    const before = mesh.position.length;
+    addRoofThings(mesh, [ring], top, 400, look, 240);
+    return { mesh, top, before };
+  };
+  const { mesh, top, before } = build();
+  assert.deepEqual(mesh.position, build().mesh.position);
+  const added = mesh.position.slice(before);
+  assert.ok(added.length > 0);
+  for (let i = 0; i < added.length; i += 3) assert.ok(added[i] > -1 && added[i] < 25 && Math.abs(added[i + 2] - 5) < 2 && added[i + 1] > top.y - 2 && added[i + 1] < top.y + 2);
+  for (let i = 0; i < 100; i++) assert.ok(placeSeed(i * 7, i * 13) >= 0 && placeSeed(i * 7, i * 13) < 1);
 });
 
 test('surveyed roofs face up', () => {

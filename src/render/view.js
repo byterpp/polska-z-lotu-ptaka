@@ -9,7 +9,7 @@ import { ObjectShadows } from './objects.js';
 import { Snowfall } from './snowfall.js';
 import { Facades } from './facades.js';
 import { target } from './pass.js';
-import { forTouch, renderRatio } from '../core/quality.js';
+import { forTouch, renderRatio, tileLimit } from '../core/quality.js';
 
 /** Air, ground and light of each mode. `mist` is density (1/m), least depth (m) and depth per metre of relief. */
 export const LOOKS = {
@@ -21,7 +21,7 @@ export const LOOKS = {
 export class View {
   constructor(canvas, pool, quality) {
     this.canvas = canvas;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
     if (!renderer.extensions.has('EXT_color_buffer_float')) throw new Error('no float targets');
     renderer.extensions.get('OES_texture_float_linear');
     renderer.autoClear = false;
@@ -37,13 +37,15 @@ export class View {
     };
     this.atmosphere = new Atmosphere(shared);
     this.region = new Region({ renderer, shared, pool });
-    this.objects = new ObjectShadows(shared);
+    this.objects = new ObjectShadows(shared, quality.shadows);
     this.scene = new THREE.Scene();
     this.scene.matrixWorldAutoUpdate = false;
     this.facades = new Facades({ renderer, shared, scene: this.scene });
     this.quality = quality;
     this.terrain = new Terrain({ renderer, shared, pool, scene: this.scene, quality: { ...quality, height: 900 } });
     this.air = new Air(shared);
+    // The sky is drawn last in the scene itself: a pass of its own would copy the smoothed picture and depth twice.
+    this.air.sky.mesh.renderOrder = 1e9;
     this.finish = new Finish(shared, this.air);
     this.snowfall = new Snowfall(shared, this.air);
     this.look = LOOKS.wschod;
@@ -54,6 +56,8 @@ export class View {
   /** `touch`: a phone or tablet; `scale` shrinks the picture further on slow ones. */
   setQuality(quality, touch = false, scale = 1) {
     this.quality = touch ? forTouch(quality, scale) : quality;
+    this.objects.setSize(this.quality.shadows);
+    this.region.setQuality(this.quality.relief);
     this.resize();
   }
 
@@ -74,7 +78,7 @@ export class View {
     this.air.resize(Math.ceil(w / this.quality.fogScale), Math.ceil(h / this.quality.fogScale));
     this.finish.resize(w, h);
     this.snowfall.material.uniforms.uPixels.value = h;
-    this.terrain.setQuality({ ...this.quality, height: h });
+    this.terrain.setQuality({ ...this.quality, height: h, memory: tileLimit(this.quality, w * h) });
   }
 
   /** Changes the mode; the air and the snow cover change over about two seconds. */
@@ -135,8 +139,8 @@ export class View {
     this.air.setCamera(camera);
     renderer.setRenderTarget(this.main);
     renderer.clear();
+    this.scene.add(this.air.sky.mesh);
     renderer.render(this.scene, camera);
-    this.air.sky.render(renderer, this.main);
     this.air.renderFog(renderer, this.main.depthTexture, eye, this.quality.fogSteps);
     const picture = this.finish.composeTo(renderer, this.main.texture, this.air.texture);
     if (look.fall > 0.01) {

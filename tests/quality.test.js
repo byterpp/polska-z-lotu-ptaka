@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QUALITY, Tuner, forTouch, renderRatio } from '../src/core/quality.js';
+import { QUALITY, Tuner, forTouch, renderRatio, startLevel, tileLimit } from '../src/core/quality.js';
 
 const run = (tuner, dt, seconds, loaded = true) => { for (let t = 0; t < seconds; t += dt) tuner.frame(dt, loaded); return tuner; };
 
@@ -41,4 +41,35 @@ test('a very slow phone gets a smaller picture, down to a limit', () => {
   const tuner = run(new Tuner(true), 1 / 15, 60);
   assert.equal(tuner.level, 'low');
   assert.ok(tuner.scale < 0.5 && tuner.scale > 0.3);
+});
+
+test('a device at three frames a second is noticed, one long gap is not', () => {
+  assert.equal(run(new Tuner(false), 1 / 3, 10).level, 'low');
+  const tuner = new Tuner(false);
+  for (let i = 0; i < 40; i++) { tuner.frame(5, true); tuner.frame(1 / 60, true); }
+  assert.equal(tuner.level, 'medium');
+});
+
+test('a very slow device goes down within about a second', () => {
+  const tuner = run(new Tuner(true), 1 / 10, 1.3);
+  assert.equal(tuner.level, 'low');
+});
+
+test('weak phones start low, and so do devices that ended there last time', () => {
+  assert.equal(startLevel({ touch: true }), 'medium');
+  assert.equal(startLevel({ touch: true, memory: 2 }), 'low');
+  assert.equal(startLevel({ touch: true, cores: 4 }), 'low');
+  assert.equal(startLevel({ touch: false, cores: 4, memory: 4 }), 'medium');
+  assert.equal(startLevel({ touch: false, before: 'low' }), 'low');
+  assert.equal(startLevel({ touch: false, before: 'high' }), 'medium', 'being fast is checked every time');
+});
+
+test('phones keep far fewer tiles, large monitors a few more', () => {
+  for (const level in QUALITY) {
+    const phone = forTouch(QUALITY[level]);
+    assert.ok(tileLimit(phone, 1.3e6) <= QUALITY[level].memory / 2);
+    assert.ok(phone.relief.half && phone.shadows === 1024 && phone.samples <= 2);
+    assert.equal(tileLimit(QUALITY[level], 1600 * 900), QUALITY[level].memory);
+    assert.ok(tileLimit(QUALITY[level], 3840 * 2160) <= QUALITY[level].memory * 1.6);
+  }
 });

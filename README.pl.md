@@ -31,7 +31,7 @@ Spacja zatrzymuje lot, przeciąganie pozwala się rozejrzeć, kółko zmienia wy
 | Teren | Drzewo czwórkowe kafli mapy, poziomy od 8 do 18, wybieranych według wielkości na ekranie. Wszystkie poziomy pobierają się równolegle, większy kafel zostaje, dopóki mniejsze nie są gotowe, a nowe płynnie się pojawiają |
 | Kolor | Zdjęcia lotnicze pochodzą z różnych dni i mają wtopione cienie. Każde jest wyrównywane do bezchmurnej mozaiki satelitarnej w skali 100 m: zdjęcie daje szczegół, satelita daje kolor |
 | Niebo | Tablice przepuszczalności, wielokrotnego rozpraszania i nieba według Hillaire'a (2020), liczone w każdej klatce. Kolory świtu są wynikiem, a nie paletą |
-| Cienie gór | Cień zapisany jako wysokość i liczony podwajaniem: 12 przebiegów zamiast tysięcy kroków na promień. Ta sama mapa daje smugi światła we mgle |
+| Cienie gór | Cień zapisany jako wysokość i liczony podwajaniem: 12 przebiegów zamiast tysięcy kroków na promień, po jednym na klatkę, więc lot się nie zacina. Ta sama mapa daje smugi światła we mgle |
 | Mgła | Śledzenie promieni w połowie rozdzielczości, zbierane z kolejnych klatek. Leży na wygładzonej powierzchni den dolin, więc wypełnia doliny, a szczyty zostawia nad sobą |
 | Drzewa | Sadzone tam, gdzie mapa ma las i gdzie zdjęcie pokazuje koronę, w kolorze ze zdjęcia. Świerki, sosny, brzozy, drzewa liściaste i krzewy wyrastają z reguł jako modele z gałęziami i liśćmi. Dalej niż 190 m zastępują je dwa trójkąty z obrazkiem tego samego modelu, robionym na starcie z 64 stron razem z normalnymi i głębią, więc światło pada na nie tak samo |
 | Grunt | Ostre zdjęcia lotnicze pod kamerą, a na nich faktura trawy, ziemi, ściółki albo spękanej skały, dobrana do tego, co widać na zdjęciu |
@@ -50,14 +50,14 @@ Spacja zatrzymuje lot, przeciąganie pozwala się rozejrzeć, kółko zmienia wy
 ```
 npm install
 npm run dev            # serwer deweloperski
-npm test               # 83 testy logiki
+npm test               # 99 testów logiki
 npm run test:browser   # prawdziwa strona w Chrome ze zmyślonym terenem, wymaga Chrome
 npm run build
 ```
 
 Test w przeglądarce porównuje cienie z karty graficznej z powolnym obliczeniem na procesorze. Skrypty w `narzedzia/` odtwarzają mapę Polski, spis miejsc, pomiar budynków i modele miast.
 
-Pomiar budynków i ściany ze zdjęć (razem ok. 500 MB) nie są w gałęzi `main`. Żeby mieć je u siebie, skopiuj foldery `wysokosci/` i `sciany/` z gałęzi `gh-pages` do `public/`. Bez nich strona też działa, tylko z prostszymi budynkami.
+Pomiar budynków i ściany ze zdjęć (razem ok. 800 MB) nie są w gałęzi `main`. Żeby mieć je u siebie, skopiuj foldery `wysokosci/` i `sciany/` z gałęzi `gh-pages` do `public/`. Bez nich strona też działa, tylko z prostszymi budynkami.
 
 ## Dane
 

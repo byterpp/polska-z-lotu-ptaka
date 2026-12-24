@@ -73,3 +73,23 @@ export async function unpackMesh(data) {
   });
   return { box, parts };
 }
+
+/**
+ * Level of each sheet: the nearest `sharp` within 450 m are fine, those in view first, and the nearest one or two of
+ * these get the sharpest pictures where a city has them. `sharp` tells the class of the device.
+ */
+export function chooseLevels(sheets, sharp, detail) {
+  const rank = (s) => s.distance + (s.visible ? 0 : 250);
+  const near = sheets.filter((s) => s.distance < 450).sort((a, b) => rank(a) - rank(b)).slice(0, sharp);
+  const best = detail ? (sharp >= 12 ? 2 : sharp >= 5 ? 1 : 0) : 0;
+  const levels = new Map(sheets.map((s) => [s, 'b']));
+  near.forEach((s, k) => levels.set(s, k < best && s.visible && s.distance < 120 ? 'c' : 'a'));
+  return levels;
+}
+
+/** Pixels of the map covered by a sheet: whole ones outwards, so that no strip stays free between neighbours. */
+export function covered(low, size, { x0, z0, side }, pixels) {
+  const px = (v, o) => ((v - o) / side) * pixels;
+  const fit = (v) => Math.min(pixels, Math.max(0, v));
+  return [fit(Math.floor(px(low[0], x0))), fit(Math.ceil(px(low[0] + size[0], x0))), fit(Math.floor(px(low[2], z0))), fit(Math.ceil(px(low[2] + size[2], z0)))];
+}

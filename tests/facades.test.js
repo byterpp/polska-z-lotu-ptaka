@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MeshoptEncoder } from 'meshoptimizer';
-import { packMesh, unpackMesh } from '../src/tiles/facades.js';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { chooseLevels, covered, packMesh, unpackMesh } from '../src/tiles/facades.js';
 import { coarsest, deviation } from '../src/core/relief.js';
 import { nearest, readAddresses } from '../src/core/search.js';
 import { fromPl1992, fromPl2000 } from '../narzedzia/pl1992.js';
-import { readObj } from '../narzedzia/sciany.js';
+import { capHoles, lighter, readObj, shadowOf, simplifyTogether, tidy } from '../narzedzia/sciany.js';
 import { CENTRES, PLACES, parseHash } from '../src/core/places.js';
 
 test('a model of walls survives packing and loses unused vertices', async () => {
@@ -67,4 +67,81 @@ test('photographed centres have links of their own', () => {
   const ids = [...PLACES, ...CENTRES].map((p) => p.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(parseHash(`#${CENTRES[0].id}/wschod`).place.id, CENTRES[0].id);
+});
+
+/** A bumpy square of n x n fields of a metre, seen from above; `keep` picks fields. */
+const field = (n, keep = () => true, bump = 0.05) => {
+  const part = { position: [], uv: [], index: [] };
+  for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) { part.position.push(x, bump * Math.sin(x * 3 + z * 5), z); part.uv.push(x / n, z / n); }
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) if (keep(x, z)) { const a = z * (n + 1) + x; part.index.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); }
+  return tidy({ position: new Float32Array(part.position), uv: new Float32Array(part.uv), index: new Uint32Array(part.index) });
+};
+/** Area seen from above, and the number of edges with one side only, over all parts. */
+const survey = (parts) => {
+  const edges = new Map();
+  let area = 0;
+  for (const { position: p, index } of parts) for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => index[t + k] * 3);
+    area += ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2])) / 2;
+    const names = [a, b, c].map((i) => `${p[i]},${p[i + 2]}`);
+    for (let k = 0; k < 3; k++) { const e = [names[k], names[(k + 1) % 3]].sort().join('|'); edges.set(e, (edges.get(e) ?? 0) + 1); }
+  }
+  return { area, open: [...edges.keys()].filter((e) => edges.get(e) === 1) };
+};
+
+test('a small patch with another picture leaves no hole when a sheet is simplified', async () => {
+  await MeshoptSimplifier.ready;
+  const patch = (x, z) => x >= 9 && x < 11 && z >= 9 && z < 11;
+  const parts = [field(20, (x, z) => !patch(x, z)), field(20, patch)];
+  const check = (flags) => {
+    const left = simplifyTogether(parts, 0.05, 0.6, 1.2, flags);
+    const now = parts.map((p, k) => ({ ...p, index: left[k] }));
+    assert.ok(left[0].length < parts[0].index.length / 3, `${left[0].length} left`);
+    const { area, open } = survey(now);
+    assert.ok(Math.abs(area - 400) < 1, `area ${area}`);
+    const inside = open.filter((e) => e.split('|').every((v) => v.split(',').every((c) => c > 1 && c < 19)));
+    assert.deepEqual(inside, []);
+  };
+  check(['Prune']);
+  check(['Prune', 'Permissive']);
+});
+
+test('holes get a cap just below the surface, outlines and loose scraps do not', () => {
+  const holed = field(20, (x, z) => !(x >= 5 && x < 8 && z >= 5 && z < 7), 0);
+  const capped = capHoles(holed);
+  assert.ok(Math.abs(survey([capped]).area - 400) < 1e-3, `area ${survey([capped]).area}`);
+  const added = capped.position.slice(holed.position.length);
+  for (let i = 1; i < added.length; i += 3) assert.ok(Math.abs(added[i] + 0.12) < 1e-6);
+  const whole = field(8, undefined, 0);
+  assert.equal(capHoles(whole).index.length, whole.index.length);
+  // Two holes that touch in a corner are closed as well.
+  const two = field(20, (x, z) => !((x === 5 && z === 5) || (x === 6 && z === 6)), 0);
+  assert.ok(Math.abs(survey([capHoles(two)]).area - 400) < 1e-3);
+});
+
+test('the shape for shadows and the light level are much lighter', () => {
+  const near = [field(40)];
+  const { far, shadow } = lighter(near);
+  assert.ok(shadow[0].index.length < near[0].index.length / 10);
+  assert.ok(far[0].index.length < near[0].index.length / 4);
+  assert.ok(Math.abs(survey([shadowOf(near)]).area - 1600) < 20);
+});
+
+test('fine sheets go to what is in view, the sharpest only to strong devices', () => {
+  const sheet = (distance, visible) => ({ distance, visible });
+  const sheets = [sheet(0, true), sheet(30, false), sheet(200, true), sheet(100, true), sheet(600, true)];
+  const levels = (sharp, detail) => { const m = chooseLevels(sheets, sharp, detail); return sheets.map((s) => m.get(s)).join(''); };
+  assert.equal(levels(12, false), 'aaaab');
+  assert.equal(levels(12, true), 'caacb');
+  assert.equal(levels(5, true), 'caaab');
+  assert.equal(levels(2, true), 'abbab');
+  assert.equal(levels(0, true), 'bbbbb');
+});
+
+test('the map of models has no free strips between neighbouring sheets', () => {
+  const area = { x0: -10, z0: -10, side: 420 };
+  const [, right] = covered([0, 0, 0], [99.3, 9, 100], area, 256);
+  const [left] = covered([99.1, 0, 0], [100, 9, 100], area, 256);
+  assert.ok(left <= right);
+  assert.deepEqual(covered([-50, 0, -50], [900, 9, 900], area, 256), [0, 256, 0, 256]);
 });

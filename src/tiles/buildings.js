@@ -2,7 +2,7 @@
 import earcut from 'earcut';
 import { classifyRings } from '@mapbox/vector-tile';
 import { KIND } from './survey.js';
-import { ROOF, STYLE, chooseStyle, readColor } from './style.js';
+import { COVER, ROOF, STYLE, chooseStyle, readColor, roofLook } from './style.js';
 
 /** Twice the signed area of a ring of [x, z]. */
 export function area2(ring) {
@@ -90,41 +90,142 @@ export class Mesh {
   }
 }
 
+/** Steady random number 0..1 for a place, the same in tiles of every zoom, so a house keeps its looks. */
+export function placeSeed(a, b) {
+  const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+  return Math.floor((s - Math.floor(s)) * 250) / 255;
+}
+
+/**
+ * Last two numbers of the data of a wall: kind + 10 * height (steps of 25 cm), and seed + length (steps of 10 cm),
+ * below zero for a wall without windows. So the shader can fit whole windows and floors into every wall.
+ */
+export function wallCode(kind, high, long, seed, blank = false) {
+  const w = Math.round(long * 10) + 0.02 + seed * 0.96;
+  return [kind + 10 * Math.max(0, Math.round(high * 4)), blank ? -w : w];
+}
+
+/** Colour and cover of the roof over an outline, see `roofLook`. */
+export function roofOver(rings, colorAt, seed) {
+  const [xs, zs] = [rings[0].map((p) => p[0]), rings[0].map((p) => p[1])];
+  const [x0, z0] = [Math.min(...xs), Math.min(...zs)];
+  const [w, d] = [Math.max(...xs) - x0, Math.max(...zs) - z0];
+  const samples = [];
+  for (let i = 0; i < 25; i++) {
+    const [x, z] = [x0 + w * (0.14 + (i % 5) * 0.18), z0 + d * (0.14 + Math.floor(i / 5) * 0.18)];
+    if (insideRing(rings[0], x, z) && !rings.slice(1).some((r) => insideRing(r, x, z))) samples.push(colorAt(x, z));
+  }
+  if (!samples.length) samples.push(colorAt(x0 + w / 2, z0 + d / 2));
+  return roofLook(samples, seed);
+}
+
+/** A small box on a roof: a chimney or the housing of a lift. `axis` is the direction of its longer side. */
+function addBox(mesh, [x, z], y0, y1, [w, d], axis, size, kind, seed, paint) {
+  const [c, s] = axis;
+  const ring = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => [x + a * w * c - b * d * s, z + a * w * s + b * d * c]);
+  const before = mesh.paint;
+  mesh.paint = paint;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % 4];
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const code = wallCode(kind, y1 - y0, long, seed, true);
+    const out = [(a[0] + b[0]) / 2 - x, 0, (a[1] + b[1]) / 2 - z];
+    const [A, B, C, D] = [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]];
+    mesh.facing(out, A, B, C, [0, 5, ...code], [long, 5, ...code], [long, 5 + y1 - y0, ...code]);
+    mesh.facing(out, A, C, D, [0, 5, ...code], [long, 5 + y1 - y0, ...code], [0, 5 + y1 - y0, ...code]);
+  });
+  const lid = ring.map((p) => [p[0], y1, p[1]]);
+  const data = [x / size, z / size, ROOF + 10 * COVER.dark, seed];
+  mesh.paint = paint.map((v) => v * 0.6);
+  mesh.facing([0, 1, 0], lid[0], lid[1], lid[2], data, data, data);
+  mesh.facing([0, 1, 0], lid[0], lid[2], lid[3], data, data, data);
+  mesh.paint = before;
+}
+
+/** What stands on a roof: chimneys along the ridge, or housings of lifts and stairs on a flat one. */
+export function addRoofThings(mesh, rings, top, size, look, area) {
+  if (!top) return;
+  const { seed } = look;
+  const some = (k) => (seed * 977 + k * 0.618) % 1;
+  if (top.ridge) {
+    const [a, b] = top.ridge;
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (long < 2 || area < 60) return;
+    const axis = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+    const count = Math.min(5, Math.max(1, Math.round(long / 9)));
+    const paint = some(9) < 0.6 ? [128, 84, 68] : [168, 162, 152];
+    for (let k = 0; k < count; k++) {
+      const t = (k + 0.2 + 0.6 * some(k)) / count * long;
+      const aside = (some(k + 3) - 0.5) * 2.2;
+      addBox(mesh, [a[0] + axis[0] * t - axis[1] * aside, a[1] + axis[1] * t + axis[0] * aside], top.y - 1.6, top.y + 0.7 + some(k + 5) * 0.6, [0.35 + some(k + 7) * 0.5, 0.3], axis, size, some(9) < 0.6 ? STYLE.brick : STYLE.house, seed, paint);
+    }
+    return;
+  }
+  if (area < 260 || look.style === STYLE.hall) return;
+  // Along the longest wall, in the middle of the building.
+  const ring = rings[0];
+  let [axis, best] = [[1, 0], 0];
+  ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > best) { best = l; axis = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; } });
+  const middle = ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length], [0, 0]);
+  const count = Math.min(5, Math.max(1, Math.round(best / 18)));
+  for (let k = 0; k < count; k++) {
+    const t = ((k + 0.3 + 0.4 * some(k)) / count - 0.5) * best;
+    const [w, d] = [1.1 + some(k + 2) * 1.6, 1 + some(k + 4) * 0.9];
+    const at = [middle[0] + axis[0] * t, middle[1] + axis[1] * t];
+    if ([[w, d], [-w, d], [-w, -d], [w, -d]].some(([u, v]) => { const p = [at[0] + axis[0] * u - axis[1] * v, at[1] + axis[1] * u + axis[0] * v]; return !insideRing(ring, ...p) || rings.slice(1).some((r) => insideRing(r, ...p)); })) continue;
+    addBox(mesh, at, top.y - 0.2, top.y + 0.9 + some(k + 6) * 1.7, [w, d], axis, size, STYLE.house, seed, [160, 158, 152]);
+  }
+}
+
 /**
  * One building. `rings[0]` is the outline, the rest are courtyards, in metres of the tile.
  * `size` is the side of the tile: roofs take their picture from the aerial photo.
- * `look`: { seed, style, color }. `roof`: null for a flat one, or { rise, across, hip }; without `rise`
+ * `look`: { seed, style, color, roof: { color, cover } }. `roof`: null for a flat one, or { rise, across, hip }; without `rise`
  * the slope is typical, `across` turns the ridge to the short side, `hip` slopes all four sides.
+ * Returns the top: { y, ridge: two points or null }.
  */
 export function addBuilding(mesh, rings, base, height, size, look, roof = null) {
   const { seed, style: wall = STYLE.house } = look;
-  if (look.color) mesh.paint = look.color;
+  const paint = look.color ?? mesh.paint;
+  const roofPaint = look.roof?.color ?? paint;
   const eaves = base + height;
-  const roofData = (p) => [p[0] / size, p[2] / size, ROOF, seed];
+  const code = ROOF + 10 * (look.roof?.cover ?? COVER.dark);
+  const roofData = (p) => [p[0] / size, p[2] / size, code, seed];
+  // The two walls under a gable; in towns they are often blank, for the next house to lean on.
+  let gables = null;
+  if (roof && !roof.hip && rings.length === 1 && rings[0].length === 4) {
+    const [a, b, c] = rings[0];
+    const wide = Math.hypot(b[0] - a[0], b[1] - a[1]) < Math.hypot(c[0] - b[0], c[1] - b[1]);
+    gables = wide !== Boolean(roof.across) ? 0 : 1;
+  }
+  const longest = Math.max(...rings[0].map((p, i) => { const q = rings[0][(i + 1) % rings[0].length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }));
+  const isBlank = (i, length) => {
+    const chance = wall === STYLE.tenement ? 0.6 : wall === STYLE.panel ? 0.55 : wall === STYLE.house ? 0.3 : 0;
+    const side = gables === null ? length < longest * 0.45 : i % 2 === gables;
+    return (side && (seed * 613 + i * 0.381) % 1 < chance) || length < 1.6;
+  };
+  mesh.paint = paint;
   for (const ring of rings) {
     // Walls of a courtyard face the courtyard.
     const sign = Math.sign(area2(ring)) * (ring === rings[0] ? 1 : -1);
-    let along = 0;
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i];
       const b = ring[(i + 1) % ring.length];
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const out = [((b[1] - a[1]) / length) * sign, 0, (-(b[0] - a[0]) / length) * sign];
       const [p, q, r, s] = [[a[0], base - 2, a[1]], [b[0], base - 2, b[1]], [b[0], eaves, b[1]], [a[0], eaves, a[1]]];
-      const [dp, dq, dr, ds] = [[along, -2, wall, seed], [along + length, -2, wall, seed], [along + length, height, wall, seed], [along, height, wall, seed]];
+      const [dp, dq, dr, ds] = [[0, -2], [length, -2], [length, height], [0, height]].map((v) => [...v, ...wallCode(wall, height, length, seed, isBlank(i, length))]);
       mesh.facing(out, p, q, r, dp, dq, dr);
       mesh.facing(out, p, r, s, dp, dr, ds);
-      along += length;
     }
   }
   const up = [0, 1, 0];
-  const slab = (a, b, c) => mesh.facing(up, a, b, c, roofData(a), roofData(b), roofData(c));
+  const slab = (a, b, c) => { mesh.paint = roofPaint; mesh.facing(up, a, b, c, roofData(a), roofData(b), roofData(c)); };
   const lift = (p, y) => [p[0], y, p[1]];
 
-  if (roof && !roof.hip && rings.length === 1 && rings[0].length === 4) {
+  if (gables !== null) {
     let [a, b, c, d] = rings[0];
-    const wide = Math.hypot(b[0] - a[0], b[1] - a[1]) < Math.hypot(c[0] - b[0], c[1] - b[1]);
-    if (wide !== Boolean(roof.across)) [a, b, c, d] = [b, c, d, a];
+    if (gables === 0) [a, b, c, d] = [b, c, d, a];
     const span = Math.hypot(c[0] - b[0], c[1] - b[1]);
     if (span < 17 || roof.rise) {
       const top = eaves + (roof.rise ?? Math.min(span * 0.42, 7));
@@ -132,10 +233,11 @@ export function addBuilding(mesh, rings, base, height, size, look, roof = null) 
       const n = [(d[0] + a[0]) / 2, top, (d[1] + a[1]) / 2];
       const [A, B, C, D] = [a, b, c, d].map((p) => lift(p, eaves));
       slab(A, B, m); slab(A, m, n); slab(C, D, n); slab(C, n, m);
-      const gable = (p, q, ridge, from) => mesh.facing([(p[0] + q[0]) / 2 - from[0], 0, (p[2] + q[2]) / 2 - from[2]], p, q, ridge, [0, height, wall, seed], [span, height, wall, seed], [span / 2, top - base, wall, seed]);
-      gable(B, C, m, n);
-      gable(D, A, n, m);
-      return;
+      const gable = (p, q, ridge, from, i) => { const w = wallCode(wall, height, span, seed, isBlank(i, span)); mesh.facing([(p[0] + q[0]) / 2 - from[0], 0, (p[2] + q[2]) / 2 - from[2]], p, q, ridge, [0, height, ...w], [span, height, ...w], [span / 2, top - base, ...w]); };
+      mesh.paint = paint;
+      gable(B, C, m, n, gables);
+      gable(D, A, n, m, gables + 2);
+      return { y: top, ridge: [[m[0], m[2]], [n[0], n[2]]] };
     }
   }
 
@@ -162,6 +264,8 @@ export function addBuilding(mesh, rings, base, height, size, look, roof = null) 
   const points = top.flat();
   const index = earcut(flat, holes.length ? holes : undefined);
   for (let i = 0; i < index.length; i += 3) slab(lift(points[index[i]], y), lift(points[index[i + 1]], y), lift(points[index[i + 2]], y));
+  const ring = top[0];
+  return { y, ridge: top === rings ? null : [ring[0], ring[ring.length >> 1]] };
 }
 
 /** Walls up to the eaves and a spire above them. */
@@ -170,7 +274,8 @@ export function addTower(mesh, ring, base, height, rise, size, look) {
   if (rise < 0.5) return;
   const top = base + height;
   const tip = [ring.reduce((s, p) => s + p[0], 0) / ring.length, top + rise, ring.reduce((s, p) => s + p[1], 0) / ring.length];
-  const data = (p) => [p[0] / size, p[2] / size, ROOF, look.seed];
+  const data = (p) => [p[0] / size, p[2] / size, ROOF + 10 * (look.roof?.cover ?? COVER.metal), look.seed];
+  mesh.paint = look.roof?.color ?? [112, 122, 116];
   ring.forEach((p, i) => {
     const q = ring[(i + 1) % ring.length];
     const [a, c] = [[p[0], top, p[1]], [q[0], top, q[1]]];
@@ -204,9 +309,9 @@ function surveyedRoof({ kind, rise }) {
 /**
  * Buildings whose first corner lies in a tile. Outlines come from the map, heights, roofs and towers from the
  * national survey (`survey`: records with x, z in metres of the tile, also from around it), and what the
- * survey does not know is guessed. `skip(x, z)` says where there is a better model.
+ * survey does not know is guessed. `skip(x, z)` says where there is a better model, `fine` adds chimneys.
  */
-export function mapBuildings(mesh, tile, { region, size, ground, colorAt, random, skip, survey = [] }) {
+export function mapBuildings(mesh, tile, { region, size, ground, colorAt, skip, survey = [], fine = false }) {
   const layer = tile?.layers.building;
   const scale = size / region.side / (layer?.extent ?? 4096);
   const ox = (region.px / region.side) * size;
@@ -238,32 +343,36 @@ export function mapBuildings(mesh, tile, { region, size, ground, colorAt, random
       const rings = polygon.map((ring) => cleanRing(ring.map((p) => [p.x * scale - ox, p.y * scale - oz]))).filter((ring, i) => ring.length >= 3 && Math.abs(area2(ring)) > (i ? 30 : 24));
       if (!rings.length || Math.abs(area2(rings[0])) < 24) continue;
       const area = Math.abs(area2(rings[0])) / 2;
-      const middle = rings[0].reduce((s, p) => [s[0] + p[0] / rings[0].length, s[1] + p[1] / rings[0].length], [0, 0]);
       const main = measured.filter((r) => r.kind !== KIND.tower).sort((a, b) => b.half[0] * b.half[1] - a.half[0] * a.half[1])[0];
       const tower = measured.some((r) => r.kind === KIND.tower);
       const base = Math.min(...rings[0].map((p) => ground(p[0], p[1]))) + low;
-      const [r, , b] = colorAt(middle[0], middle[1]);
+      const first = polygon[0][0];
+      const seed = placeSeed(first.x, first.y);
+      const cover = roofOver(rings, colorAt, seed);
       let roof = main && !low ? surveyedRoof(main) : undefined;
       const guessed = roof === undefined;
-      if (guessed) roof = area < 220 || (r > b * 1.18 && area < 9000) ? {} : null;
+      if (guessed) roof = area < 220 || (cover.cover === COVER.clay && area < 9000) ? {} : null;
       // The map marks unknown heights as 5 m.
-      const noted = tagged > 0 && tagged !== 5 ? Math.min(tagged, 240) : area > 600 ? 7 + random() * 5 : 3.6 + random() * 3;
+      const noted = tagged > 0 && tagged !== 5 ? Math.min(tagged, 240) : area > 600 ? 7 + ((seed * 311) % 1) * 5 : 3.6 + ((seed * 311) % 1) * 3;
       let height = main && !low ? main.height : noted - low;
       if (guessed && roof && height > 6) height -= Math.min(3, height * 0.2); // the number means the top or the middle of the roof
       height = Math.max(2.3, height);
-      const seed = Math.floor(random() * 255) / 255;
       const half = main?.half ?? [Math.sqrt(area) / 2, Math.sqrt(area) / 2];
-      const look = { seed, ...chooseStyle({ height: height + (roof?.rise ?? 0) / 2, area, half, pitched: Boolean(roof), tower, color: readColor(feature.properties.colour), seed }) };
-      addBuilding(mesh, rings, base, height, size, look, roof);
+      const look = { seed, ...chooseStyle({ height: height + (roof?.rise ?? 0) / 2, area, half, pitched: Boolean(roof), tower, color: readColor(feature.properties.colour), seed, around: placeSeed(Math.floor(first.x / 800), Math.floor(first.y / 800)) }), roof: cover };
+      const top = addBuilding(mesh, rings, base, height, size, look, roof);
+      if (fine) addRoofThings(mesh, rings, top, size, look, area);
       for (const t of measured) if (t.kind === KIND.tower) addTower(mesh, corners(t), base, t.height, t.rise, size, look);
     }
   }
   // Surveyed, but nobody has drawn them on the map.
   for (const r of survey) {
     if (known.has(r) || r.kind === KIND.tower || !mine(r.x, r.z)) continue;
-    const seed = Math.floor(random() * 255) / 255;
+    const seed = placeSeed(r.half[0] * 91 + r.height, r.half[1] * 57 + r.rise);
     const area = r.half[0] * r.half[1] * 4;
     const roof = surveyedRoof(r) ?? (r.kind === KIND.block && area < 200 ? {} : null);
-    addBuilding(mesh, [corners(r)], ground(r.x, r.z), r.height, size, { seed, ...chooseStyle({ height: r.height, area, half: r.half, pitched: Boolean(roof), seed }) }, roof);
+    const rings = [corners(r)];
+    const look = { seed, ...chooseStyle({ height: r.height, area, half: r.half, pitched: Boolean(roof), seed }), roof: roofOver(rings, colorAt, seed) };
+    const top = addBuilding(mesh, rings, ground(r.x, r.z), r.height, size, look, roof);
+    if (fine) addRoofThings(mesh, rings, top, size, look, area);
   }
 }

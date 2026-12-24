@@ -1,14 +1,12 @@
 // Shadow map for trees and buildings in the area ahead of the camera. Hills have their own (shadows.js).
 import * as THREE from 'three';
 
-const EVERY = 3; // frames
 const REACH = 2200; // how far towards the sun something can stand and still cast a shadow here
 
 export class ObjectShadows {
-  constructor(shared, size = 2048) {
-    this.target = new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
-    this.target.depthTexture = new THREE.DepthTexture(size, size, THREE.FloatType);
-    this.size = size;
+  constructor(shared, size) {
+    this.texture = { value: null };
+    this.setSize(size);
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, REACH * 2);
     this.camera.matrixAutoUpdate = false;
     this.scene = new THREE.Scene();
@@ -17,17 +15,30 @@ export class ObjectShadows {
     this.focus = new THREE.Vector3();
     this.at = new THREE.Vector3(); // the camera of the shadow map in the local frame
     this.age = Infinity;
-    Object.assign(shared, { tObjects: { value: this.target.depthTexture }, uObjectsMatrix: this.matrix, uObjectsOn: this.on });
+    Object.assign(shared, { tObjects: this.texture, uObjectsMatrix: this.matrix, uObjectsOn: this.on });
+  }
+
+  /** Pixels along a side. A small map is for slow devices, so it is also drawn less often. */
+  setSize(size) {
+    if (size === this.size) return;
+    this.target?.depthTexture.dispose();
+    this.target?.dispose();
+    this.target = new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    this.target.depthTexture = new THREE.DepthTexture(size, size, THREE.FloatType);
+    this.texture.value = this.target.depthTexture;
+    this.size = size;
+    this.every = size < 2048 ? 6 : 3; // frames
+    this.age = Infinity;
   }
 
   /**
    * `focus` is the middle of the lit area in the local frame, `width` its side in metres.
-   * Drawn every third frame: nothing here moves by itself, so in between it is enough to shift the matrix by the flight.
+   * Drawn every few frames: nothing here moves by itself, so in between it is enough to shift the matrix by the flight.
    */
   update(renderer, things, eye, focus, sun, width) {
     this.on.value = things.length && sun.y > 0.004 ? 1 : 0;
     if (!this.on.value) { this.age = Infinity; return; }
-    if (++this.age < EVERY && things.length === this.count && this.focus.distanceToSquared(focus) < 900) {
+    if (++this.age < this.every && things.length === this.count && this.focus.distanceToSquared(focus) < 900) {
       this.place(eye);
       return;
     }

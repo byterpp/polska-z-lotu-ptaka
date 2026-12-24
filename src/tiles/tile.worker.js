@@ -258,8 +258,8 @@ async function buildNode({ z, x, y, lon, lat, grid: n, base }) {
     }
     const mesh3d = new Mesh();
     const skip = city && ((a, b) => Math.hypot(a - city.offset.x, b - city.offset.z) < city.radius);
-    mapBuildings(mesh3d, tile, { region, size, ground, colorAt: soft, random, skip, survey });
-    if (city) cityMesh(mesh3d, city.buildings, { ...city, size, colorAt: soft, random, ground });
+    mapBuildings(mesh3d, tile, { region, size, ground, colorAt: soft, skip, survey, fine: z === 16 });
+    if (city) cityMesh(mesh3d, city.buildings, { ...city, size, colorAt: soft, ground, fine: z === 16 });
     buildings = mesh3d.arrays();
   }
   return { wet: pond > 12 ? wet : null, heights: mesh.data, low: mesh.low, high: mesh.high, surface, albedo, trees, buildings };
