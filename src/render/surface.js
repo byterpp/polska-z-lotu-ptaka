@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ATMOSPHERE, LIGHT, TERRAIN_MAPS, NOISE, CURVE, SHADE } from './glsl.js';
 
-const FRAGMENT_HEAD = `precision highp float;
+export const FRAGMENT_HEAD = `precision highp float;
 precision highp sampler2D;
 out vec4 outColor;
 ${ATMOSPHERE}${LIGHT}${TERRAIN_MAPS}${NOISE}${CURVE}${SHADE}
@@ -12,7 +12,7 @@ float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 `;
 
 /** Where photographed models of a city stand (render/facades.js): 1 there, 0 elsewhere. */
-const MODELS = /* glsl */`
+export const MODELS = /* glsl */`
 uniform sampler2D tModels;
 uniform vec4 uModels;
 float modelAt(vec2 xz) {
@@ -23,6 +23,7 @@ float modelAt(vec2 xz) {
 
 const GROUND_VERTEX = /* glsl */`
 precision highp sampler2D;
+invariant gl_Position; // water lies exactly on the ground
 uniform sampler2D tHeight;
 uniform sampler2D tParentHeight;
 uniform vec4 uTile;     // corner relative to the camera (x, z), side, quads along a side
@@ -60,26 +61,13 @@ uniform sampler2D tParentAlbedo;
 uniform vec3 uInParent;
 uniform float uFade;
 uniform float uTrees;  // distance to which real trees are drawn
+uniform sampler2D tDetail; // see detail.js
+uniform float uPixels;     // pixels that one metre covers at a distance of one metre
 
-/** What a ray leaving the water sees: hills if it hits any, sky otherwise. */
-vec3 reflection(vec3 from, vec3 d) {
-  vec3 sky = skyColor(d, uEye.y * 1e-3);
-  float t = 25.0;
-  float last = 0.0;
-  for (int i = 0; i < 16; i++) {
-    vec3 p = from + d * t;
-    float ground = groundAt(p.xz);
-    if (ground > p.y) {
-      float mid = mix(last, t, 0.6);
-      vec3 q = from + d * mid;
-      vec3 light = ambient(normalize(vec3(-d.x, 0.6, -d.z))) + sunlight(q.y * 1e-3) * terrainShadowFast(q + vec3(0, 15, 0)) * max(0.0, dot(normalize(vec3(-d.x, 0.5, -d.z)), uSun));
-      vec3 hill = mix(vec3(0.045, 0.06, 0.035), SNOW * 0.7, uSnow) * light / PI;
-      return mix(hill, sky, 1.0 - exp(-mid / 14000.0));
-    }
-    last = t;
-    t *= 1.42;
-  }
-  return sky;
+/** Height of the fine structure in two sizes laid at an angle, so that the eye finds no repetition. */
+float patternAt(vec2 xz, vec4 kind, vec2 dx, vec2 dy) {
+  const mat2 turn = mat2(0.8, 0.6, -0.6, 0.8) / 43.0;
+  return dot(textureGrad(tDetail, xz / 7.7, dx / 7.7, dy / 7.7), kind) * 0.6 + dot(textureGrad(tDetail, turn * xz, turn * dx, turn * dy), kind) * 0.4 - 0.5;
 }
 
 void main() {
@@ -92,6 +80,8 @@ void main() {
   }
   vec3 world = unbend(vRel) + uEye;
   float dist = length(vRel);
+  vec3 dx = dFdx(world);
+  vec3 dy = dFdy(world);
   vec3 toEye = -vRel / dist;
   vec3 n = vec3((surface.x * 255.0 - 128.0) / 127.0, 0.0, (surface.y * 255.0 - 128.0) / 127.0);
   n.y = sqrt(max(0.02, 1.0 - dot(n.xz, n.xz)));
@@ -102,21 +92,48 @@ void main() {
 
   vec3 c = albedo.rgb;
   float near = 1.0 - smoothstep(300.0, 2200.0, dist);
-  float grain = noise2(world.xz * 0.45) * 0.6 + noise2(world.xz * 1.7) * 0.4;
-  c *= 1.0 + (grain - 0.5) * 0.35 * near;
+  float cliff = (1.0 - smoothstep(0.5, 0.78, n.y)) * (1.0 - smoothstep(1500.0, 4500.0, dist)) * (1.0 - forest);
+  // What the photo shows here decides which fine structure continues it.
+  float grain = 0.5;
+  if (near > 0.0 && water < 1.0) {
+    float green = smoothstep(0.0, 0.18, (c.g - max(c.r, c.b)) / (c.g + 0.02));
+    float stony = max(cliff, smoothstep(0.86, 0.72, n.y) * (1.0 - green) * (1.0 - forest));
+    vec4 kind = vec4(green, 1.0 - green, 0.0, 0.0);
+    kind = mix(kind, vec4(0, 0, 1, 0), forest);
+    kind = mix(kind, vec4(0, 0, 0, 1), stony);
+    float here = patternAt(world.xz, kind, dx.xz, dy.xz);
+    // Streets and roofs are grey and smooth.
+    float smoothness = (1.0 - smoothstep(0.02, 0.09, max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b))) * (1.0 - stony) * (1.0 - forest);
+    float force = near * (1.0 - 0.75 * smoothness);
+    float close = force * (1.0 - smoothstep(120.0, 700.0, dist));
+    if (close > 0.0) {
+      vec2 slope = vec2(patternAt(world.xz + vec2(0.12, 0.0), kind, dx.xz, dy.xz), patternAt(world.xz + vec2(0.0, 0.12), kind, dx.xz, dy.xz)) - here;
+      n = normalize(n - vec3(slope.x, 0.0, slope.y) * close * mix(1.5, 2.6, stony));
+    }
+    c *= 1.0 + here * force * mix(1.1, 1.5, max(stony, forest));
+    grain = here + 0.5;
+  }
   c = mix(vec3(luma(c)), c, 0.8);
   // Shade in the photo is blue from the sky; here the sky adds its own blue.
   c.b -= max(0.0, c.b - max(c.r, c.g)) * 0.85;
 
+  // The photo shows crowns; under the trees that stand here lie needles, leaves and moss.
+  float under = forest * (1.0 - smoothstep(uTrees * 0.6, uTrees * 0.9, dist)) * (1.0 - cliff);
+  c = mix(c, mix(vec3(0.052, 0.04, 0.022), vec3(0.03, 0.045, 0.014), smoothstep(0.35, 0.65, noise2(world.xz * 0.06))) * (0.55 + 0.9 * grain) * clamp(luma(c) / 0.035, 0.45, 1.5), under * 0.7);
+
   // A photo taken from above says little about cliffs. Their detail is made of layers and cracks.
-  float cliff = (1.0 - smoothstep(0.5, 0.78, n.y)) * (1.0 - smoothstep(1500.0, 4500.0, dist)) * (1.0 - forest);
   if (cliff > 0.0) {
     vec3 q = world * vec3(0.09, 0.2, 0.09);
     float e = 0.35;
     float here = noise3(q) + 0.5 * noise3(q * 2.7);
     vec3 slope = vec3(noise3(q + vec3(e, 0, 0)) + 0.5 * noise3(q * 2.7 + vec3(e, 0, 0)), noise3(q + vec3(0, e, 0)) + 0.5 * noise3(q * 2.7 + vec3(0, e, 0)), noise3(q + vec3(0, 0, e)) + 0.5 * noise3(q * 2.7 + vec3(0, 0, e))) - here;
+    // Cracks, laid over the steep face from the side it looks to.
+    vec2 face = abs(n.x) > abs(n.z) ? world.zy : world.xy;
+    // The size of the copy is worked out from the distance: with derivatives this one line doubled the cost of all ground.
+    float blur = max(0.0, log2(dist / uPixels * 15.0)); // 15 texels in a metre
+    float crack = (textureLod(tDetail, face / 17.0, blur).a * 0.55 + textureLod(tDetail, face.yx / 61.0, max(0.0, blur - 1.8)).a * 0.45 - 0.5) * (1.0 - smoothstep(900.0, 2600.0, dist));
     n = normalize(n - slope * cliff * 1.1);
-    c = mix(c, mix(vec3(luma(c)), c, 0.6) * (0.55 + 0.6 * here), cliff * 0.8);
+    c = mix(c, mix(vec3(luma(c)), c, 0.6) * (0.55 + 0.6 * here) * (1.0 + crack * 1.7), cliff * 0.8);
   }
 
   // Beyond the drawn trees a forest is a rough carpet of crowns.
@@ -162,35 +179,93 @@ void main() {
     color += sun * cover * near * step(0.985, flake) * pow(max(0.0, dot(n, h)), 24.0) * 0.8;
   }
 
-  if (water > 0.0) {
-    vec2 wind = world.xz * 0.09 + uTime * vec2(0.35, 0.2);
-    float e = 0.12;
-    float calm = mix(0.030, 0.012, smoothstep(400.0, 4000.0, dist));
-    vec2 slope = vec2(noise2(wind + vec2(e, 0)) - noise2(wind - vec2(e, 0)), noise2(wind + vec2(0, e)) - noise2(wind - vec2(0, e)));
-    wind = world.xz * 0.6 + uTime * vec2(-0.9, 0.7);
-    slope += 0.5 * near * vec2(noise2(wind + vec2(e, 0)) - noise2(wind - vec2(e, 0)), noise2(wind + vec2(0, e)) - noise2(wind - vec2(0, e)));
-    vec3 wn = normalize(vec3(-slope.x * calm * 4.0, 1.0, -slope.y * calm * 4.0));
-    vec3 r = reflect(-toEye, wn);
-    r.y = abs(r.y) + 0.002;
-    r = normalize(r);
-    float fresnel = 0.02 + 0.98 * pow(1.0 - max(0.0, dot(wn, toEye)), 5.0);
-    vec3 body = (albedo.rgb * 0.45 + vec3(0.001, 0.006, 0.007)) * (sun * max(0.0, uSun.y) + ambient(vec3(0, 1, 0))) / PI;
-    vec3 lake = mix(body, reflection(world, r), fresnel);
-    float glint = pow(max(0.0, dot(r, uSun)), 900.0) * 60.0 + pow(max(0.0, dot(r, uSun)), 120.0) * 1.6;
-    lake += sun * glint * fresnel;
-    if (uSnow > 0.0) {
-      // Lakes freeze; wind leaves bare ice in places.
-      float bare = smoothstep(0.52, 0.72, fbm2(world.xz * 0.008, 4) + 0.1);
-      vec3 ice = SNOW * 0.92 * (sun * max(0.0, uSun.y) + ambient(vec3(0, 1, 0))) / PI;
-      lake = mix(lake, mix(ice, lake * 0.8 + ice * 0.22, bare), uSnow);
-    }
-    color = mix(color, lake, water);
-  }
   outColor = vec4(color, 1.0);
+}`;
+
+/**
+ * Water is a second, small program drawn over the ground of tiles that have any. In one program with the ground
+ * the two cost twice as much as apart.
+ */
+const WATER_FRAGMENT = `${FRAGMENT_HEAD}
+in vec2 vUv;
+in vec3 vRel;
+uniform sampler2D tSurface;
+uniform sampler2D tAlbedo;
+uniform sampler2D tParentSurface;
+uniform sampler2D tParentAlbedo;
+uniform vec3 uInParent;
+uniform float uFade;
+
+/**
+ * What a ray leaving the water sees: hills if it hits any, sky otherwise.
+ */
+vec3 reflection(vec3 from, vec3 d) {
+  float t = 25.0;
+  float last = 0.0;
+  bool hit = false;
+  for (int i = 0; i < 16; i++) {
+    vec3 p = from + d * t;
+    if (groundAt(p.xz) > p.y) { hit = true; break; }
+    last = t;
+    t *= 1.42;
+  }
+  // Find the slope itself between the last two steps, or neighbouring rays disagree about what they hit.
+  for (int k = 0; k < 5 && hit; k++) {
+    float between = (last + t) * 0.5;
+    vec3 m = from + d * between;
+    if (groundAt(m.xz) > m.y) t = between; else last = between;
+  }
+  vec3 sky = skyColor(d, uEye.y * 1e-3);
+  if (!hit) return sky;
+  vec3 q = from + d * t;
+  vec3 light = ambient(normalize(vec3(-d.x, 0.6, -d.z))) + sunlight(q.y * 1e-3) * terrainShadowFast(q + vec3(0, 15, 0)) * max(0.0, dot(normalize(vec3(-d.x, 0.5, -d.z)), uSun));
+  vec3 hill = mix(vec3(0.045, 0.06, 0.035), SNOW * 0.7, uSnow) * light / PI;
+  return mix(hill, sky, 1.0 - exp(-t / 14000.0));
+}
+
+void main() {
+  vec2 uv = uInParent.xy + vUv * uInParent.z;
+  float level = texture(tSurface, vUv).z;
+  if (uFade < 1.0) level = mix(texture(tParentSurface, uv).z, level, uFade);
+  float water = smoothstep(0.35, 0.65, level);
+  if (water <= 0.0) discard;
+  vec4 albedo = texture(tAlbedo, vUv);
+  if (uFade < 1.0) albedo = mix(texture(tParentAlbedo, uv), albedo, uFade);
+  vec3 world = unbend(vRel) + uEye;
+  float dist = length(vRel);
+  vec3 toEye = -vRel / dist;
+  float near = 1.0 - smoothstep(300.0, 2200.0, dist);
+  vec3 sun = sunOn(vRel, world + vec3(0, 0.5, 0));
+  vec2 wind = world.xz * 0.09 + uTime * vec2(0.35, 0.2);
+  float e = 0.12;
+  float calm = mix(0.030, 0.012, smoothstep(400.0, 4000.0, dist));
+  vec2 slope = vec2(noise2(wind + vec2(e, 0)) - noise2(wind - vec2(e, 0)), noise2(wind + vec2(0, e)) - noise2(wind - vec2(0, e)));
+  wind = world.xz * 0.6 + uTime * vec2(-0.9, 0.7);
+  slope += 0.5 * near * vec2(noise2(wind + vec2(e, 0)) - noise2(wind - vec2(e, 0)), noise2(wind + vec2(0, e)) - noise2(wind - vec2(0, e)));
+  vec3 wn = normalize(vec3(-slope.x * calm * 4.0, 1.0, -slope.y * calm * 4.0));
+  vec3 r = reflect(-toEye, wn);
+  r.y = abs(r.y) + 0.002;
+  r = normalize(r);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - max(0.0, dot(wn, toEye)), 5.0);
+  vec3 body = (albedo.rgb * 0.45 + vec3(0.001, 0.006, 0.007)) * (sun * max(0.0, uSun.y) + ambient(vec3(0, 1, 0))) / PI;
+  vec3 lake = mix(body, reflection(world, r), fresnel);
+  float glint = pow(max(0.0, dot(r, uSun)), 900.0) * 60.0 + pow(max(0.0, dot(r, uSun)), 120.0) * 1.6;
+  lake += sun * glint * fresnel;
+  if (uSnow > 0.0) {
+    // Lakes freeze; wind leaves bare ice in places.
+    float bare = smoothstep(0.52, 0.72, fbm2(world.xz * 0.008, 4) + 0.1);
+    vec3 ice = SNOW * 0.92 * (sun * max(0.0, uSun.y) + ambient(vec3(0, 1, 0))) / PI;
+    lake = mix(lake, mix(ice, lake * 0.8 + ice * 0.22, bare), uSnow);
+  }
+  outColor = vec4(lake, water);
 }`;
 
 export function groundMaterial(shared, tile) {
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT, uniforms: { ...shared, ...tile } });
+}
+
+export function waterMaterial(shared, tile) {
+  return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: GROUND_VERTEX, fragmentShader: WATER_FRAGMENT, uniforms: { ...shared, ...tile }, transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth });
 }
 
 /**
@@ -360,136 +435,9 @@ export function buildingMaterial(shared, tile) {
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: BUILDING_VERTEX, fragmentShader: BUILDING_FRAGMENT, uniforms: { ...shared, ...tile }, side: THREE.DoubleSide });
 }
 
-const TREE_BODY = /* glsl */`
-in vec4 place;
-in vec4 look;
-${THING_UNIFORMS}
-uniform float uTreeRange;
-${CURVE}${MODELS}
-vec3 treeVertex(out float keep) {
-  vec3 root = place.xyz + vec3(uTile.x, -uEye.y, uTile.y);
-  float dist = length(root);
-  // Trees shrink into the ground near the end of their range instead of popping.
-  keep = uGrow * (1.0 - smoothstep(uTreeRange * 0.8, uTreeRange, dist)) * step(modelAt(root.xz + uEye.xz), 0.5);
-  float a = look.w * 6.283;
-  mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
-  vec3 p = position;
-  p.xz = turn * p.xz * (0.85 + 0.4 * fract(look.w * 7.7));
-  return bend(root + p * place.w * keep);
-}`;
-
-const TREE_VERTEX = /* glsl */`
-out vec3 vRel;
-out vec3 vNormal;
-out vec4 vLook;
-out float vUp;
-${TREE_BODY}
-void main() {
-  float keep;
-  vRel = treeVertex(keep);
-  float a = look.w * 6.283;
-  vNormal = vec3(mat2(cos(a), sin(a), -sin(a), cos(a)) * normal.xz, normal.y).xzy;
-  vLook = look;
-  vUp = position.y;
-  gl_Position = keep < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vRel, 1.0);
-}`;
-
-const TREE_FRAGMENT = `${FRAGMENT_HEAD}
-in vec3 vRel;
-in vec3 vNormal;
-in vec4 vLook;
-in float vUp;
-uniform float uConifer;
-void main() {
-  vec3 n = normalize(vNormal);
-  vec3 world = unbend(vRel) + uEye;
-  // Close up, a smooth shape becomes a crown: clumps of leaves catch the light and the outline is ragged.
-  float close = 1.0 - smoothstep(350.0, 1100.0, length(vRel));
-  float clump = 0.5;
-  if (close > 0.0) {
-    vec3 q = world * mix(0.75, 1.1, uConifer);
-    clump = noise3(q) * 0.6 + noise3(q * 2.7) * 0.4;
-    float rim = abs(dot(n, normalize(vRel)));
-    if (rim < close * (clump * 0.95 - 0.12)) discard;
-    vec3 rough = vec3(noise3(q + 17.0), noise3(q + 43.0), noise3(q + 71.0)) - 0.5;
-    n = normalize(n + rough * close * mix(2.0, 1.1, uConifer));
-  }
-  // The colour comes from the photo, where a crown is half in its own shade; hence the lift.
-  vec3 c = pow(vLook.rgb, vec3(2.2));
-  c = mix(vec3(luma(c)), c, 0.7);
-  c = max(c, vec3(0.014, 0.02, 0.011)) * mix(1.7, 1.4, uConifer);
-  if (uConifer < 0.5 && uAutumn > 0.0) {
-    float kind = noise2(world.xz * 0.013) * 0.45 + vLook.w * 0.55;
-    vec3 leaves = max(luma(c), 0.035) * mix(vec3(1.9, 1.15, 0.25), vec3(2.3, 0.7, 0.2), smoothstep(0.35, 0.8, kind));
-    c = mix(c, leaves, uAutumn * smoothstep(0.15, 0.4, kind) * 0.85);
-  }
-  c *= mix(0.45, 1.1, smoothstep(0.0, 0.75, vUp)) * (0.8 + 0.4 * fract(vLook.w * 5.3)) * mix(1.0, 0.35 + 1.3 * clump, close * 0.85);
-  if (uSnow > 0.0) {
-    if (uConifer < 0.5) c = mix(c, vec3(0.13, 0.115, 0.1), uSnow * 0.8);
-    float cover = smoothstep(0.42, 0.72, n.y + (noise2(world.xz * 1.1 + world.y * 0.8) - 0.42) * 0.75);
-    c = mix(c, SNOW, cover * uSnow * mix(0.35, 0.78, uConifer));
-  }
-  vec3 sun = sunOn(vRel + n * 0.8, world);
-  float facing = dot(n, uSun);
-  // Leaves let light through, so a crown against the sun glows at its edge.
-  float back = pow(max(0.0, dot(normalize(vRel), uSun)), 6.0) * 0.5;
-  vec3 light = sun * (max(0.0, facing * 0.75 + 0.25) + back) + ambient(n) * mix(0.45, 1.0, smoothstep(0.0, 0.7, vUp)) * openness(world.xz);
-  outColor = vec4(c * light / PI, 1.0);
-}`;
-
-export function treeMaterial(shared, tile, conifer) {
-  return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: TREE_VERTEX, fragmentShader: TREE_FRAGMENT, uniforms: { ...shared, ...tile, uConifer: { value: conifer ? 1 : 0 } }, side: conifer ? THREE.DoubleSide : THREE.FrontSide });
-}
-
 /** Same shapes seen from the sun, for the shadow map: only depth matters. */
-export function depthMaterials(shared, tile) {
-  const fragmentShader = 'precision highp float;\nout vec4 outColor;\nvoid main() { outColor = vec4(1.0); }';
+export function buildingShadow(shared, tile) {
   // A guessed house hidden by a photographed model must not cast a shadow either.
-  const houses = `precision highp float;\nprecision highp sampler2D;\nin vec3 vRel;\nout vec4 outColor;\nuniform vec3 uEye;\n${MODELS}\nvoid main() { if (modelAt(vRel.xz + uEye.xz) > 0.5) discard; outColor = vec4(1.0); }`;
-  const make = (vertexShader, shader = fragmentShader) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader: shader, uniforms: { ...shared, ...tile }, side: THREE.DoubleSide });
-  return {
-    building: () => make(BUILDING_VERTEX, houses),
-    tree: () => make(`${TREE_BODY}\nvoid main() { float keep; vec3 p = treeVertex(keep); gl_Position = keep < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0); }`),
-  };
-}
-
-/** Unit-height tree shapes: a spruce of stacked skirts, and a round crown on a short trunk. */
-export function treeGeometry(conifer) {
-  const position = [];
-  const normal = [];
-  const push = (p, n) => { position.push(...p); normal.push(...n); };
-  if (conifer) {
-    const sides = 7;
-    for (const [low, high, radius] of [[0.06, 0.52, 0.17], [0.3, 0.76, 0.125], [0.56, 1, 0.08]]) {
-      for (let i = 0; i < sides; i++) {
-        const [a, b] = [i, i + 1].map((k) => (k / sides) * Math.PI * 2 + low * 3);
-        const wobble = (t) => radius * (0.88 + 0.24 * ((Math.sin(t * 5.1 + low * 40) + 1) / 2));
-        const n = (t) => [Math.cos(t) * 0.86, 0.5, Math.sin(t) * 0.86];
-        push([Math.cos(a) * wobble(a), low, Math.sin(a) * wobble(a)], n(a));
-        push([0, high, 0], n((a + b) / 2));
-        push([Math.cos(b) * wobble(b), low, Math.sin(b) * wobble(b)], n(b));
-      }
-    }
-  } else {
-    const rows = 4;
-    const sides = 7;
-    const point = (r, s) => {
-      const t = (r / rows) * Math.PI;
-      const a = ((s % sides) / sides) * Math.PI * 2 + r * 0.4;
-      const lump = r === 0 || r === rows ? 1 : 0.86 + 0.28 * ((Math.sin((s % sides) * 12.9 + r * 4.1) + 1) / 2);
-      const d = [Math.sin(t) * Math.cos(a), Math.cos(t), Math.sin(t) * Math.sin(a)];
-      return { p: [d[0] * 0.3 * lump, 0.6 + d[1] * 0.4 * lump, d[2] * 0.3 * lump], n: d };
-    };
-    for (let r = 0; r < rows; r++) {
-      for (let s = 0; s < sides; s++) {
-        const [a, b, c, d] = [point(r, s), point(r, s + 1), point(r + 1, s + 1), point(r + 1, s)];
-        if (r > 0) for (const q of [a, b, c]) push(q.p, q.n);
-        if (r < rows - 1) for (const q of [a, c, d]) push(q.p, q.n);
-      }
-    }
-  }
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
-  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normal), 3));
-  return geometry;
+  const fragmentShader = `precision highp float;\nprecision highp sampler2D;\nin vec3 vRel;\nout vec4 outColor;\nuniform vec3 uEye;\n${MODELS}\nvoid main() { if (modelAt(vRel.xz + uEye.xz) > 0.5) discard; outColor = vec4(1.0); }`;
+  return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: BUILDING_VERTEX, fragmentShader, uniforms: { ...shared, ...tile }, side: THREE.DoubleSide });
 }

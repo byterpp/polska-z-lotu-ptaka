@@ -12,6 +12,7 @@ import { plantTrees } from './trees.js';
 import { Memory, Missing, fetchRetry } from './net.js';
 import { SOURCES } from './sources.js';
 
+const WET = 16;
 const DEM_ZOOM = 16;
 const SATELLITE_ZOOM = 13;
 const PHOTO_FROM = 13; // tiles at least this deep use the aerial photo
@@ -224,8 +225,11 @@ async function buildNode({ z, x, y, lon, lat, grid: n, base }) {
     paint.data = roads.getImageData(0, 0, S, S).data;
   }
   const albedo = new Uint8Array(paint.data.buffer);
+  const wet = new Uint8Array(WET * WET); // squares of the tile with any water
+  let pond = 0;
   for (let k = 0; k < mask.length; k += 4) {
     surface[k + 2] = mask[k];
+    if (mask[k] > 80) { pond++; wet[Math.floor((k >> 11) / (S / WET)) * WET + Math.floor(((k >> 2) % S) / (S / WET))] = 1; }
     albedo[k + 3] = mask[k + 1];
   }
 
@@ -244,7 +248,7 @@ async function buildNode({ z, x, y, lon, lat, grid: n, base }) {
     if (z >= 15) {
       const source = paint.photo ?? albedo;
       trees = plantTrees({
-        size, random, ground, spacing: z === 16 ? 6.6 : 9.5,
+        size, random, ground, spacing: z === 16 ? 5.6 : 9, origin: [x * size, y * size], edges: z === 16,
         takenAt: (a, b) => mask[pixel(a, b) + 2] > 60,
         forestAt: (a, b) => mask[pixel(a, b) + 1] / 255,
         waterAt: (a, b) => mask[pixel(a, b)] / 255,
@@ -258,7 +262,7 @@ async function buildNode({ z, x, y, lon, lat, grid: n, base }) {
     if (city) cityMesh(mesh3d, city.buildings, { ...city, size, colorAt: soft, random, ground });
     buildings = mesh3d.arrays();
   }
-  return { heights: mesh.data, low: mesh.low, high: mesh.high, surface, albedo, trees, buildings };
+  return { wet: pond > 12 ? wet : null, heights: mesh.data, low: mesh.low, high: mesh.high, surface, albedo, trees, buildings };
 }
 
 /** Mosaic of height tiles around a point, for shadows, mist and the flight path. */

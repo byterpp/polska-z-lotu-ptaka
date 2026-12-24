@@ -28,17 +28,18 @@ Space pauses, dragging looks around, the wheel changes the height, `H` hides eve
 
 | Part | Solution |
 |---|---|
-| Terrain | A quadtree of map tiles, zoom 8 to 17, chosen by their size on screen. All levels download side by side, a coarse tile stays until its children are ready, and new ones blend in |
+| Terrain | A quadtree of map tiles, zoom 8 to 18, chosen by their size on screen. All levels download side by side, a coarse tile stays until its children are ready, and new ones blend in |
 | Colour | Aerial photos come from different days and have shadows burnt in. Each is corrected to a cloudless satellite mosaic at a scale of 100 m, so the photo gives the detail and the satellite gives the colour |
 | Sky | Transmittance, multiple scattering and sky tables after Hillaire (2020), recomputed every frame. Dawn colours are a result, not a palette |
 | Mountain shadows | A shadow stored as a height, computed by doubling: 12 passes instead of thousands of steps per ray. The same map puts shafts of light into the mist |
 | Mist | Ray marched at half resolution and accumulated over frames. It lies on a smoothed surface of valley floors, so it fills valleys and leaves peaks above it |
-| Trees | Planted where the map has a forest and where the photo shows a crown, coloured from the photo |
+| Trees | Planted where the map has a forest and where the photo shows a crown, coloured from the photo. Spruces, pines, birches, broadleaf trees and bushes grow from rules as models with branches and leaves. Beyond 190 m two triangles take their place, with a picture of the same model taken at the start from 64 directions together with normals and depth, so light falls on them the same way |
+| Ground | Sharp aerial photos under the camera, continued by a fine structure of grass, soil, forest floor or cracked rock, chosen by what the photo shows |
 | Buildings | Map outlines, with heights, roof shapes and towers from the national survey of 13.4 million buildings, packed into 105 MB. Kraków, Kazimierz Dolny, Opole and Namysłów have full models with real roofs |
 | Walls | From photos in the centres of 20 cities: the national 3D mesh slimmed to a fifth of its triangles, with sharp textures only near the camera. Elsewhere a shader draws walls that suit the kind of building: a block of flats, a tenement, a house, a hall, a church |
 | Loading | Workers decode heights, compute normals and build meshes, so the flight does not stutter |
 
-**Measured** on an RTX 4070 SUPER at 1920 × 1080: at high quality 5.1 ms a frame over Opole (3.7 million triangles) and 5.6 ms over the market square of Kraków with photographed walls, 2.1 ms at low quality. Flat ground gets a sparser grid, mountains the full one. Quality adjusts itself. A first view downloads 40 to 65 MB, up to 120 MB in a photographed centre, more as you fly on.
+**Measured** on an RTX 4070 SUPER at 1920 × 1080: at high quality 7.2 ms a frame over Opole (4 million triangles) and 6 ms over Morskie Oko, 2 to 3 ms at low quality, with the card busy with other computations at the same time. Flat ground gets a sparser grid, mountains the full one. Quality adjusts itself. A first view downloads 40 to 65 MB, up to 120 MB in a photographed centre, more as you fly on.
 
 ![Malbork castle over the Nogat](docs/malbork.jpg)
 
@@ -49,7 +50,7 @@ Space pauses, dragging looks around, the wheel changes the height, `H` hides eve
 ```
 npm install
 npm run dev            # development server
-npm test               # 77 tests of the logic
+npm test               # 83 tests of the logic
 npm run test:browser   # the real page in Chrome with an invented landscape, needs Chrome
 npm run build
 ```

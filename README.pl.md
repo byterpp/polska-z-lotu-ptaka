@@ -28,17 +28,18 @@ Spacja zatrzymuje lot, przeciąganie pozwala się rozejrzeć, kółko zmienia wy
 
 | Część | Rozwiązanie |
 |---|---|
-| Teren | Drzewo czwórkowe kafli mapy, poziomy od 8 do 17, wybieranych według wielkości na ekranie. Wszystkie poziomy pobierają się równolegle, większy kafel zostaje, dopóki mniejsze nie są gotowe, a nowe płynnie się pojawiają |
+| Teren | Drzewo czwórkowe kafli mapy, poziomy od 8 do 18, wybieranych według wielkości na ekranie. Wszystkie poziomy pobierają się równolegle, większy kafel zostaje, dopóki mniejsze nie są gotowe, a nowe płynnie się pojawiają |
 | Kolor | Zdjęcia lotnicze pochodzą z różnych dni i mają wtopione cienie. Każde jest wyrównywane do bezchmurnej mozaiki satelitarnej w skali 100 m: zdjęcie daje szczegół, satelita daje kolor |
 | Niebo | Tablice przepuszczalności, wielokrotnego rozpraszania i nieba według Hillaire'a (2020), liczone w każdej klatce. Kolory świtu są wynikiem, a nie paletą |
 | Cienie gór | Cień zapisany jako wysokość i liczony podwajaniem: 12 przebiegów zamiast tysięcy kroków na promień. Ta sama mapa daje smugi światła we mgle |
 | Mgła | Śledzenie promieni w połowie rozdzielczości, zbierane z kolejnych klatek. Leży na wygładzonej powierzchni den dolin, więc wypełnia doliny, a szczyty zostawia nad sobą |
-| Drzewa | Sadzone tam, gdzie mapa ma las i gdzie zdjęcie pokazuje koronę, w kolorze ze zdjęcia |
+| Drzewa | Sadzone tam, gdzie mapa ma las i gdzie zdjęcie pokazuje koronę, w kolorze ze zdjęcia. Świerki, sosny, brzozy, drzewa liściaste i krzewy wyrastają z reguł jako modele z gałęziami i liśćmi. Dalej niż 190 m zastępują je dwa trójkąty z obrazkiem tego samego modelu, robionym na starcie z 64 stron razem z normalnymi i głębią, więc światło pada na nie tak samo |
+| Grunt | Ostre zdjęcia lotnicze pod kamerą, a na nich faktura trawy, ziemi, ściółki albo spękanej skały, dobrana do tego, co widać na zdjęciu |
 | Budynki | Obrysy z mapy, a wysokość, kształt dachu i wieże z państwowego pomiaru 13,4 mln budynków, spakowanego do 105 MB. Kraków, Kazimierz Dolny, Opole i Namysłów mają pełne modele z prawdziwymi dachami |
 | Ściany | W centrach 20 miast ze zdjęć: państwowa siatka 3D po odchudzeniu do jednej piątej trójkątów, z ostrymi teksturami tylko blisko kamery. Wszędzie indziej shader rysuje ściany pasujące do rodzaju budynku: blok, kamienicę, dom, halę, kościół |
 | Wczytywanie | Wysokości, normalne i siatki powstają w osobnych wątkach, więc lot się nie zacina |
 
-**Zmierzone** na RTX 4070 SUPER w 1920 × 1080: w wysokiej jakości 5,1 ms na klatkę nad Opolem (3,7 mln trójkątów) i 5,6 ms nad krakowskim Rynkiem ze ścianami ze zdjęć, w niskiej 2,1 ms. Płaski grunt dostaje rzadszą siatkę, góry pełną. Jakość dobiera się sama. Pierwszy widok to 40 do 65 MB pobierania, w centrum ze zdjęciami do 120 MB, dalszy lot więcej.
+**Zmierzone** na RTX 4070 SUPER w 1920 × 1080: w wysokiej jakości 7,2 ms na klatkę nad Opolem (4 mln trójkątów) i 6 ms nad Morskim Okiem, w niskiej 2 do 3 ms, przy karcie zajętej równolegle innymi obliczeniami. Płaski grunt dostaje rzadszą siatkę, góry pełną. Jakość dobiera się sama. Pierwszy widok to 40 do 65 MB pobierania, w centrum ze zdjęciami do 120 MB, dalszy lot więcej.
 
 ![Zamek w Malborku nad Nogatem](docs/malbork.jpg)
 
@@ -49,7 +50,7 @@ Spacja zatrzymuje lot, przeciąganie pozwala się rozejrzeć, kółko zmienia wy
 ```
 npm install
 npm run dev            # serwer deweloperski
-npm test               # 77 testów logiki
+npm test               # 83 testy logiki
 npm run test:browser   # prawdziwa strona w Chrome ze zmyślonym terenem, wymaga Chrome
 npm run build
 ```

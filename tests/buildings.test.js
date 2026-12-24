@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { Mesh, addBuilding, area2, cleanRing, insetRing } from '../src/tiles/buildings.js';
 import { ROOF, STYLE } from '../src/tiles/style.js';
 import { cityMesh, packCity, polygonNormal, unpackCity } from '../src/tiles/city.js';
-import { looksLikeCrown, plantTrees } from '../src/tiles/trees.js';
+import { chooseSpecies, looksLikeCrown, plantTrees } from '../src/tiles/trees.js';
 import { seeded } from '../src/core/random.js';
 import CITIES from '../src/data/cities.json' with { type: 'json' };
 
@@ -121,8 +121,23 @@ test('trees grow in forests, not in water, and always in the same places', () =>
   });
   const all = plant();
   assert.deepEqual(all, plant());
-  const place = [...all.conifer.place, ...all.broadleaf.place];
-  for (let i = 0; i < place.length; i += 4) assert.ok(place[i] < 200 && place[i + 2] <= 300 && place[i + 3] > 3 && place[i + 3] < 30);
-  const density = place.length / 4 / (200 * 300 / 64);
-  assert.ok(density > 0.45 && density < 0.65, `density ${density}`);
+  const { place, kind } = all;
+  for (let i = 0; i < place.length; i += 4) assert.ok(place[i] < 210 && place[i + 2] <= 300 && place[i + 3] > 2 && place[i + 3] < 30);
+  const density = kind.length / (200 * 300 / 64);
+  assert.ok(density > 0.5 && density < 0.75, `density ${density}`);
+  // Any first part is an even, thinner wood, not one half of it.
+  const half = Array.from({ length: kind.length >> 1 }, (_, i) => place[i * 4 + 2]);
+  assert.ok(Math.abs(half.reduce((a, b) => a + b) / half.length - 150) < 15);
+});
+
+test('mountains grow spruce, lowlands pine and broadleaf trees', () => {
+  const count = (y) => {
+    const out = {};
+    const random = seeded(3);
+    for (let i = 0; i < 4000; i++) { const name = chooseSpecies({ y, forest: true, dark: false, kind: random(), roll: random() }); out[name] = (out[name] ?? 0) + 1 / 4000; }
+    return out;
+  };
+  const [low, high] = [count(120), count(1100)];
+  assert.ok(high.spruce > 0.9 && low.spruce < 0.1, JSON.stringify({ low, high }));
+  assert.ok(low.pine > 0.25 && low.broad > 0.25 && low.birch > 0.05, JSON.stringify(low));
 });

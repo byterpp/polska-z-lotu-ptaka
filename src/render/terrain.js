@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { selectTiles, nodeKey, parentOf } from '../core/quadtree.js';
 import { coarsest } from '../core/relief.js';
-import { groundGeometry, groundMaterial, buildingMaterial, treeMaterial, treeGeometry, depthMaterials } from './surface.js';
+import { groundGeometry, groundMaterial, waterMaterial, buildingMaterial, buildingShadow } from './surface.js';
+import { detailTexture } from './detail.js';
+import { Trees } from './trees.js';
 
 const FADE = 0.7; // seconds
 const GRID = 128; // quads along a side of every tile; flat ones and those of lower quality skip some
@@ -19,6 +21,32 @@ function texture(data, width, options) {
   return t;
 }
 
+/** The part of the ground grid that touches water. `wet` marks squares of the tile, 1 = some water. */
+export function wetGeometry(ground, wet) {
+  const side = Math.sqrt(wet.length);
+  const { array: position } = ground.attributes.position;
+  const { array: index } = ground.index;
+  const out = [];
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3];
+    if (position[a + 2] + position[b + 2] + position[c + 2] > 0) continue; // the skirt
+    // Squares are smaller than or as large as the triangles, so all under the triangle count.
+    const [x0, x1] = [Math.min(position[a], position[b], position[c]), Math.max(position[a], position[b], position[c])];
+    const [y0, y1] = [Math.min(position[a + 1], position[b + 1], position[c + 1]), Math.max(position[a + 1], position[b + 1], position[c + 1])];
+    const cell = (v) => Math.min(side - 1, Math.max(0, Math.floor(v / GRID * side)));
+    let any = false;
+    for (let j = cell(y0 - 0.5); j <= cell(y1 + 0.5) && !any; j++) for (let i = cell(x0 - 0.5); i <= cell(x1 + 0.5); i++) if (wet[j * side + i]) { any = true; break; }
+    if (any) out.push(index[t], index[t + 1], index[t + 2]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', ground.attributes.position);
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(out), 1));
+  return g;
+}
+
+/** Distance from the eye to a tile over the ground, metres. */
+const farness = (box, eye) => Math.hypot(Math.max(0, box.x0 - eye.x, eye.x - box.x0 - box.size), Math.max(0, box.z0 - eye.z, eye.z - box.z0 - box.size));
+
 /** One loaded tile: textures now, meshes when first needed. */
 class Tile {
   constructor(node, result, anisotropy) {
@@ -26,6 +54,7 @@ class Tile {
     this.low = result.low;
     this.high = result.high;
     this.heights = result.heights;
+    this.wet = result.wet;
     this.trees = result.trees;
     this.buildings = result.buildings;
     const n = Math.sqrt(result.heights.length);
@@ -44,6 +73,8 @@ class Tile {
   dispose() {
     Object.values(this.textures).forEach((t) => t.dispose());
     this.ground?.material.dispose();
+    this.water?.material.dispose();
+    this.water?.geometry.dispose();
     for (const m of this.things ?? []) { m.geometry.dispose(); m.material.dispose(); m.userData.depth?.dispose(); }
   }
 }
@@ -61,8 +92,9 @@ export class Terrain {
     this.frameNumber = 0;
     this.geometries = {};
     this.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    this.shapes = { conifer: treeGeometry(true), broadleaf: treeGeometry(false) };
+    this.trees = new Trees(renderer, shared);
     shared.uTrees = { value: 3000 };
+    shared.tDetail = { value: detailTexture() };
     this.setQuality(quality);
   }
 
@@ -72,6 +104,7 @@ export class Terrain {
       for (const tile of this.tiles.values()) if (tile.ground) tile.ground.geometry = this.geometryFor(tile);
     }
     this.quality = quality;
+    this.trees.setQuality(quality.leaves);
     for (const tile of this.tiles.values()) for (const m of tile.things ?? []) if (m.userData.count) m.geometry.instanceCount = Math.round(m.userData.count * quality.trees);
   }
 
@@ -156,6 +189,8 @@ export class Terrain {
     this.missing = want.filter((n) => n.priority > this.quality.tilePixels * 0.4).length;
     this.request(want, now);
     this.show(choice.draw, eye, dt);
+    this.shared.uPixels.value = this.quality.height / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    this.trees.update(this.scene, this.things.filter((t) => t.mesh.userData.count), eye, camera, this.quality.trees);
     this.evict(choice.used);
   }
 
@@ -226,19 +261,33 @@ export class Terrain {
       tile.ground.frustumCulled = false;
       tile.ground.matrixAutoUpdate = false;
     }
+    // Near things first, and the ground of a tile after what stands on it: what is hidden costs nothing then.
+    tile.ground.renderOrder = farness(box, eye) + 60;
     this.scene.add(tile.ground);
+    if (!tile.wet) return;
+    if (!tile.water) {
+      tile.water = new THREE.Mesh(wetGeometry(tile.ground.geometry, tile.wet), waterMaterial(this.shared, u));
+      tile.water.userData.of = tile.ground.geometry;
+      tile.water.frustumCulled = false;
+      tile.water.matrixAutoUpdate = false;
+    }
+    if (tile.water.userData.of !== tile.ground.geometry) {
+      tile.water.geometry.dispose();
+      tile.water.geometry = wetGeometry(tile.ground.geometry, tile.wet);
+      tile.water.userData.of = tile.ground.geometry;
+    }
+    this.scene.add(tile.water);
   }
 
   makeThings(tile) {
     const u = this.uniforms(tile);
     const range = { value: tile.z === 16 ? 2600 : 4200 };
     tile.things = [];
-    const depth = depthMaterials(this.shared, { ...u, uTreeRange: range });
-    const add = (geometry, material, depthMaterial, count) => {
+    const add = (geometry, material, depth, count) => {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
-      mesh.userData = { depth: depthMaterial, count, material };
+      mesh.userData = { depth, count, material };
       tile.things.push(mesh);
     };
     if (tile.buildings) {
@@ -247,19 +296,13 @@ export class Terrain {
       g.setAttribute('normal', new THREE.BufferAttribute(tile.buildings.normal, 3, true));
       g.setAttribute('data', new THREE.BufferAttribute(tile.buildings.data, 4));
       g.setAttribute('color', new THREE.BufferAttribute(tile.buildings.color, 3, true));
-      add(g, buildingMaterial(this.shared, u), depth.building());
+      add(g, buildingMaterial(this.shared, u), buildingShadow(this.shared, u));
     }
-    for (const kind of ['conifer', 'broadleaf']) {
-      const trees = tile.trees?.[kind];
-      if (!trees) continue;
-      const g = new THREE.InstancedBufferGeometry();
-      g.setAttribute('position', this.shapes[kind].attributes.position);
-      g.setAttribute('normal', this.shapes[kind].attributes.normal);
-      g.setAttribute('place', new THREE.InstancedBufferAttribute(trees.place, 4));
-      g.setAttribute('look', new THREE.InstancedBufferAttribute(trees.look, 4, true));
-      const count = trees.place.length / 4;
-      g.instanceCount = Math.round(count * this.quality.trees);
-      add(g, treeMaterial(this.shared, { ...u, uTreeRange: range }, kind === 'conifer'), depth.tree(), count);
+    if (tile.trees) {
+      const { geometry, material, depth } = this.trees.cards(tile.trees, u, range);
+      const count = tile.trees.kind.length;
+      geometry.instanceCount = Math.round(count * this.quality.trees);
+      add(geometry, material, depth, count);
     }
   }
 
@@ -271,6 +314,7 @@ export class Terrain {
     u.uGrow.value = tile.grow;
     for (const mesh of tile.things) {
       if (!mesh.userData.count && !on) continue; // buildings switch at once, trees grow and shrink
+      mesh.renderOrder = farness(box, eye) + (mesh.userData.count ? 30 : 0);
       this.scene.add(mesh);
       this.things.push({ mesh, tile, box });
     }

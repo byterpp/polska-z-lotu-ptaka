@@ -54,7 +54,10 @@ float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (4.0 * PI * p
 float miePhase(float c) { return mix(hg(c, 0.8), hg(c, -0.2), 0.12); }
 `;
 
-/** Sun and sky as seen from any point of the scene. Needs the tables made by Atmosphere. */
+/**
+ * Sun and sky as seen from any point of the scene. Needs the tables made by Atmosphere.
+ * textureLod everywhere: a plain texture() needs its neighbours, and then the card cannot skip a branch.
+ */
 export const LIGHT = /* glsl */`
 uniform sampler2D tTransmittance;
 uniform sampler2D tMulti;
@@ -67,10 +70,10 @@ vec3 sunlight(float h) {
   h = max(h, 0.0);
   float dip = sqrt(h * (h + 2.0 * RG)) / (RG + h);
   float disc = smoothstep(-0.0052, 0.0052, uSun.y + dip);
-  return texture(tTransmittance, transmittanceUv(h, uSun.y)).rgb * SUN_COLOR * disc;
+  return textureLod(tTransmittance, transmittanceUv(h, uSun.y), 0.0).rgb * SUN_COLOR * disc;
 }
 vec3 multiScatter(float h) {
-  return texture(tMulti, vec2(clamp(uSun.y * 0.5 + 0.5, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0, clamp(h / 100.0, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0)).rgb;
+  return textureLod(tMulti, vec2(clamp(uSun.y * 0.5 + 0.5, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0, clamp(h / 100.0, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0), 0.0).rgb;
 }
 float sunAzimuth(vec3 d) {
   vec2 a = normalize(d.xz + 1e-6);
@@ -83,10 +86,10 @@ vec2 skyUv(vec3 d, float eyeKm) {
   float v = 0.5 + 0.5 * sign(l) * sqrt(min(1.0, abs(l) / (0.5 * PI)));
   return vec2(sqrt(sunAzimuth(d)) * (191.0 / 192.0) + 0.5 / 192.0, v * (127.0 / 128.0) + 0.5 / 128.0);
 }
-vec3 skyColor(vec3 d, float eyeKm) { return texture(tSky, skyUv(d, eyeKm)).rgb; }
+vec3 skyColor(vec3 d, float eyeKm) { return textureLod(tSky, skyUv(d, eyeKm), 0.0).rgb; }
 /** Light from the whole sky (and the lit ground below) falling on a surface with normal n. */
 vec3 ambient(vec3 n) {
-  return texture(tAmbient, vec2(sunAzimuth(n) * (15.0 / 16.0) + 0.5 / 16.0, (asin(clamp(n.y, -1.0, 1.0)) / PI + 0.5) * (7.0 / 8.0) + 0.5 / 8.0)).rgb;
+  return textureLod(tAmbient, vec2(sunAzimuth(n) * (15.0 / 16.0) + 0.5 / 16.0, (asin(clamp(n.y, -1.0, 1.0)) / PI + 0.5) * (7.0 / 8.0) + 0.5 / 8.0), 0.0).rgb;
 }
 `;
 
@@ -201,13 +204,13 @@ float objectShadow(vec3 rel) {
   for (int i = 0; i < 6; i++) {
     float r = sqrt((float(i) + 0.5) / 6.0) * 1.7;
     float t = float(i) * 2.399963;
-    lit += step(s.z - 0.0006, texture(tObjects, s.xy + turn * vec2(cos(t), sin(t)) * r * texel).r);
+    lit += step(s.z - 0.0006, textureLod(tObjects, s.xy + turn * vec2(cos(t), sin(t)) * r * texel, 0.0).r);
   }
   return mix(1.0, lit / 6.0, edge);
 }
 float openness(vec2 xz) {
   vec2 uv = (xz - uNearBox.xy) * uNearBox.z;
-  return mix(1.0, texture(tOpen, uv).r, insideBox(uv));
+  return mix(1.0, textureLod(tOpen, uv, 0.0).r, insideBox(uv));
 }
 /** Sunlight on a point, without the angle of the surface. */
 vec3 sunOn(vec3 rel, vec3 world) {
