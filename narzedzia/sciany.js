@@ -1,8 +1,8 @@
 // Makes light models with real walls out of the photographed city meshes of GUGiK (OBJ, 5 cm photos).
 //
-//   node narzedzia/sciany.js pick.json folder-with-zips [city]
+//   node narzedzia/sciany.js narzedzia/arkusze.json folder-with-zips [city]
 //
-// pick.json: { "Kraków": { lon, lat, sheets: [{ url, crs }] } }, from the index of the service
+// arkusze.json, the sheets used here: { "Kraków": { lon, lat, sheets: [{ url, crs }] } }, from the index of the service
 // https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/WFS/ModeleSiatkowe3D. One sheet of about 200 m has a quarter
 // of a million triangles and 8192 px pictures; what comes out has a fifth of that, or a tenth for what is far, and pictures in two sizes.
 import fs from 'node:fs';

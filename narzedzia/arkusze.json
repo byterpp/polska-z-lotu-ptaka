@@ -1,0 +1,878 @@
+{
+ "Toruń": {
+  "lon": 18.6047,
+  "lat": 53.0105,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81042/81042_32369_Tile_BP_058.zip",
+    "crs": "PL-1992"
+   }
+  ]
+ },
+ "Katowice": {
+  "lon": 19.0251,
+  "lat": 50.266,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/79106/79106_15611_Tile-63-93-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/79106/79106_15625_Tile-63-94-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/79106/79106_15612_Tile-64-93-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/79106/79106_15626_Tile-64-94-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/79106/79106_15610_Tile-62-93-1-1.zip",
+    "crs": "PL-2000:S6"
+   }
+  ]
+ },
+ "Gliwice": {
+  "lon": 18.6656,
+  "lat": 50.2941,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84033/84033_130989_Tile-73-61-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84033/84033_131021_Tile-73-62-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84033/84033_130990_Tile-74-61-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84033/84033_131022_Tile-74-62-1-1.zip",
+    "crs": "PL-2000:S6"
+   }
+  ]
+ },
+ "Łódź": {
+  "lon": 19.4553,
+  "lat": 51.7768,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81709/81709_52061_Tile-88-100-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81709/81709_52087_Tile-88-101-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81709/81709_52060_Tile-87-100-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81709/81709_52062_Tile-89-100-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81709/81709_52035_Tile-88-99-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81709/81709_52086_Tile-87-101-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81709/81709_52088_Tile-89-101-1-1.zip",
+    "crs": "PL-2000:S6"
+   }
+  ]
+ },
+ "Olsztyn": {
+  "lon": 20.474,
+  "lat": 53.7773,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83704/83704_119918_5970_6578.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83704/83704_119834_5970_6580.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83704/83704_119919_5972_6578.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83704/83704_119917_5968_6578.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83704/83704_119835_5972_6580.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83704/83704_119833_5968_6580.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83704/83704_120002_5970_6576.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83704/83704_120003_5972_6576.zip",
+    "crs": "PL-1992"
+   }
+  ]
+ },
+ "Gdynia": {
+  "lon": 18.549,
+  "lat": 54.519,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111142_Tile-140-134-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111156_Tile-140-135-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111141_Tile-139-134-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111155_Tile-139-135-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111143_Tile-141-134-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111127_Tile-140-133-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111157_Tile-141-135-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111126_Tile-139-133-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111170_Tile-140-136-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111128_Tile-141-133-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_111140_Tile-138-134-1-1.zip",
+    "crs": "PL-2000:S6"
+   }
+  ]
+ },
+ "Żory": {
+  "lon": 18.7,
+  "lat": 50.0445,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84813/84813_166770_Tile-63-53-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84813/84813_166771_Tile-64-53-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84813/84813_166741_Tile-63-52-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84813/84813_166742_Tile-64-52-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84813/84813_166799_Tile-63-54-1-1.zip",
+    "crs": "PL-2000:S6"
+   }
+  ]
+ },
+ "Zielona Góra": {
+  "lon": 15.505,
+  "lat": 51.9385,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80791/80791_25476_2598_4582.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80791/80791_25534_2598_4580.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80791/80791_25475_2596_4582.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80791/80791_25533_2596_4580.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80791/80791_25477_2600_4582.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80791/80791_25418_2598_4584.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80791/80791_25535_2600_4580.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80791/80791_25417_2596_4584.zip",
+    "crs": "PL-1992"
+   }
+  ]
+ },
+ "Sanok": {
+  "lon": 22.207,
+  "lat": 49.561,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83788/83788_124773_Tile_032_BA.zip",
+    "crs": "PL-1992"
+   }
+  ]
+ },
+ "Bolesławiec": {
+  "lon": 15.566,
+  "lat": 51.2627,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/82571/82571_72346_Tile-58-53-1-1.zip",
+    "crs": "PL-2000:S5"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/82571/82571_72347_Tile-59-53-1-1.zip",
+    "crs": "PL-2000:S5"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/82571/82571_72282_Tile-58-52-1-1.zip",
+    "crs": "PL-2000:S5"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/82571/82571_72283_Tile-59-52-1-1.zip",
+    "crs": "PL-2000:S5"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/82571/82571_72409_Tile-58-54-1-1.zip",
+    "crs": "PL-2000:S5"
+   }
+  ]
+ },
+ "Kraków": {
+  "lon": 19.9373,
+  "lat": 50.0617,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7125_74238_55478.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7293_74238_55476.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7126_74240_55478.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7294_74240_55476.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7124_74236_55478.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7292_74236_55476.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_6957_74238_55480.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7461_74238_55474.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_6958_74240_55480.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_6956_74236_55480.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7462_74240_55474.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7460_74236_55474.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7127_74242_55478.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7295_74242_55476.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7123_74234_55478.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7291_74234_55476.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_6959_74242_55480.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_6955_74234_55480.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7463_74242_55474.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_7459_74234_55474.zip",
+    "crs": "PL-2000:S7"
+   }
+  ]
+ },
+ "Kołobrzeg": {
+  "lon": 15.576,
+  "lat": 54.1762,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80995/80995_27911_2766_7066.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80995/80995_27910_2764_7066.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80995/80995_27851_2766_7068.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80995/80995_27850_2764_7068.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80995/80995_27973_2766_7064.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80995/80995_27972_2764_7064.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/80995/80995_27912_2768_7066.zip",
+    "crs": "PL-1992"
+   }
+  ]
+ },
+ "Sopot": {
+  "lon": 18.569,
+  "lat": 54.446,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_116273_Tile-154-52-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_116236_Tile-153-52-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_116274_Tile-154-53-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83427/83427_116272_Tile-154-51-1-1.zip",
+    "crs": "PL-2000:S6"
+   }
+  ]
+ },
+ "Krotoszyn": {
+  "lon": 17.437,
+  "lat": 51.697,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83897/83897_126221_64610_57292.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83897/83897_125869_64610_57294.zip",
+    "crs": "PL-2000:S6"
+   }
+  ]
+ },
+ "Wrocław": {
+  "lon": 17.032,
+  "lat": 51.1098,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155141_Tile-176-89-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155140_Tile-175-89-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155104_Tile-176-88-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155103_Tile-175-88-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155178_Tile-176-90-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155142_Tile-177-89-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155177_Tile-175-90-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155105_Tile-177-88-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155139_Tile-174-89-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155102_Tile-174-88-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155067_Tile-176-87-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155066_Tile-175-87-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155179_Tile-177-90-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155176_Tile-174-90-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155068_Tile-177-87-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155065_Tile-174-87-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155215_Tile-176-91-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155214_Tile-175-91-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155143_Tile-178-89-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155106_Tile-178-88-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155138_Tile-173-89-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155101_Tile-173-88-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155030_Tile-176-86-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155029_Tile-175-86-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155216_Tile-177-91-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155180_Tile-178-90-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155213_Tile-174-91-1-1.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/84050/84050_155175_Tile-173-90-1-1.zip",
+    "crs": "PL-2000:S6"
+   }
+  ]
+ },
+ "Skawina": {
+  "lon": 19.828,
+  "lat": 49.975,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_14125_74158_55382.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_14126_74160_55382.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_14245_74158_55380.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_14005_74158_55384.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_14124_74156_55382.zip",
+    "crs": "PL-2000:S7"
+   }
+  ]
+ },
+ "Sieradz": {
+  "lon": 18.738,
+  "lat": 51.596,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34593_65509_57181_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34596_65511_57181_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34588_65509_57179_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34594_65509_57183_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34589_65511_57179_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34597_65511_57183_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34590_65507_57181_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34938_65513_57181_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34587_65507_57179_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34591_65507_57183_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34937_65513_57179_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34939_65513_57183_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_35750_65509_57177_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34595_65509_57185_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_35753_65511_57177_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_34598_65511_57185_0000.zip",
+    "crs": "PL-2000:S6"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/81601/81601_35746_65507_57177_0000.zip",
+    "crs": "PL-2000:S6"
+   }
+  ]
+ },
+ "Wieliczka": {
+  "lon": 20.065,
+  "lat": 49.986,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_13610_74328_55392.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_13611_74330_55392.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_13730_74328_55390.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_13490_74328_55394.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_13731_74330_55390.zip",
+    "crs": "PL-2000:S7"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78944/78944_13609_74326_55392.zip",
+    "crs": "PL-2000:S7"
+   }
+  ]
+ },
+ "Malbork": {
+  "lon": 19.028,
+  "lat": 54.04,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_328_5017_6860.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_293_5015_6860.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_329_5017_6858.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_327_5017_6862.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_363_5019_6860.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_294_5015_6858.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_292_5015_6862.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_364_5019_6858.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_362_5019_6862.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_258_5013_6860.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_330_5017_6856.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_326_5017_6864.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_398_5021_6860.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_259_5013_6858.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_295_5015_6856.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_257_5013_6862.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_365_5019_6856.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_291_5015_6864.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_399_5021_6858.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_361_5019_6864.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_397_5021_6862.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_260_5013_6856.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_256_5013_6864.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_400_5021_6856.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/78764/78764_396_5021_6864.zip",
+    "crs": "PL-1992"
+   }
+  ]
+ },
+ "Zakopane": {
+  "lon": 19.9545,
+  "lat": 49.2935,
+  "sheets": [
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77068_5692_1588.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77069_5694_1588.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77137_5692_1586.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77138_5694_1586.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77010_5692_1590.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77011_5694_1590.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77067_5690_1588.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77070_5696_1588.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77136_5690_1586.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77009_5690_1590.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77139_5696_1586.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77012_5696_1590.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77206_5692_1584.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77207_5694_1584.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_76952_5692_1592.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_76953_5694_1592.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77205_5690_1584.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_77208_5696_1584.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_76951_5690_1592.zip",
+    "crs": "PL-1992"
+   },
+   {
+    "url": "https://opendata.geoportal.gov.pl/DaneFotogrametryczne/Mesh/83410/83410_76954_5696_1592.zip",
+    "crs": "PL-1992"
+   }
+  ]
+ }
+}
